@@ -7,6 +7,7 @@ target/
 src/main/webapp/uploads/
 !.mvn/wrapper/maven-wrapper.jar
 .kotlin
+.agent/
 
 ### IntelliJ IDEA ###
 *.iws
