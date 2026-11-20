@@ -1,6 +1,8 @@
 package com.stoncks.stoncksweb.controlador;
 
+import com.stoncks.stoncksweb.config.ServicioCorreo;
 import com.stoncks.stoncksweb.dao.AutenticacionDAO;
+import jakarta.mail.MessagingException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,6 +22,14 @@ public class VerificarCodigoServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        HttpSession sesion = request.getSession(false);
+        if (sesion != null) {
+            Object errorEnvio = sesion.getAttribute("errorEnvio");
+            if (errorEnvio != null) {
+                request.setAttribute("error", errorEnvio.toString());
+                sesion.removeAttribute("errorEnvio");
+            }
+        }
         request.getRequestDispatcher("/WEB-INF/vistas/verificar.jsp").forward(request, response);
     }
 
@@ -48,10 +58,39 @@ public class VerificarCodigoServlet extends HttpServlet {
             try {
                 dao.reenviarCodigo(alias, nuevoCodigo);
                 if (sesion != null) {
-                    sesion.setAttribute("codigoDemo", nuevoCodigo);
                     sesion.setAttribute("ultimoEnvioMs", System.currentTimeMillis());
                 }
-                request.setAttribute("exito", "Se ha generado un nuevo código de verificación.");
+
+                if (ServicioCorreo.estaConfigurado()) {
+                    if (sesion != null) {
+                        sesion.removeAttribute("codigoDemo");
+                    }
+                    String correoDestino = sesion != null ? (String) sesion.getAttribute("correoPendiente") : null;
+                    if (correoDestino == null || correoDestino.isBlank()) {
+                        correoDestino = dao.obtenerCorreoPorAliasOCorreo(alias);
+                    }
+                    String nombreDestino = sesion != null ? (String) sesion.getAttribute("nombrePendiente") : null;
+
+                    if (correoDestino != null && !correoDestino.isBlank()) {
+                        try {
+                            ServicioCorreo.enviarCodigoVerificacion(correoDestino, nombreDestino, nuevoCodigo);
+                            request.setAttribute("exito", "Se ha enviado un nuevo código de verificación a tu correo.");
+                        } catch (MessagingException e) {
+                            getServletContext().log("Error al reenviar código de verificación por SMTP", e);
+                            if (sesion != null) {
+                                sesion.setAttribute("ultimoEnvioMs", 0L);
+                            }
+                            request.setAttribute("error", "Se generó el código, pero no se pudo enviar el correo.");
+                        }
+                    } else {
+                        request.setAttribute("error", "No se encontró el correo asociado al usuario.");
+                    }
+                } else {
+                    if (sesion != null) {
+                        sesion.setAttribute("codigoDemo", nuevoCodigo);
+                    }
+                    request.setAttribute("exito", "Se ha generado un nuevo código de verificación.");
+                }
             } catch (SQLException e) {
                 request.setAttribute("error", e.getErrorCode() == 50002
                         ? e.getMessage()
@@ -72,6 +111,8 @@ public class VerificarCodigoServlet extends HttpServlet {
             dao.confirmarCodigo(alias, codigo);
             if (sesion != null) {
                 sesion.removeAttribute("aliasPendiente");
+                sesion.removeAttribute("correoPendiente");
+                sesion.removeAttribute("nombrePendiente");
                 sesion.removeAttribute("codigoDemo");
                 sesion.removeAttribute("ultimoEnvioMs");
             }

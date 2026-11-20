@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.Map;
 
 @WebServlet("/inicio")
@@ -53,7 +54,8 @@ public class InicioServlet extends HttpServlet {
             request.setAttribute("categorias", categoriaDAO.listar(null));
             request.setAttribute("idCategoriaFiltro", idCategoriaFiltro);
             request.setAttribute("periodo", periodo);
-            request.setAttribute("empleados", metricas.get("empleados"));
+            boolean esAdmin = "Administrador".equalsIgnoreCase(usuario.getNombreRol());
+            request.setAttribute("empleados", esAdmin ? metricas.get("empleados") : Collections.emptyList());
             request.setAttribute("resumenStock", metricas.get("resumenStock"));
             request.setAttribute("pastelJson", gson.toJson(metricas.get("graficaPastel")));
             request.setAttribute("tendenciaJson", gson.toJson(metricas.get("tendencia")));

@@ -13,9 +13,14 @@ import { createPortal } from "react-dom"
 import { AnimatePresence, LayoutGroup, motion } from "motion/react"
 import {
   ArrowLeftRight,
+  BookOpen,
+  Building2,
+  ChevronRight,
   ChevronsUpDown,
   CircleAlert,
+  CircleHelp,
   Command,
+  Compass,
   CornerDownLeft,
   Home,
   LogOut,
@@ -34,8 +39,9 @@ import {
 import { toast } from "sonner"
 
 import { CustomizationStudio } from "@/components/CustomizationStudio"
+import { StockAlertsBell } from "@/components/StockAlertsBell"
 import { StoncksLogo } from "@/components/StoncksLogo"
-import { useTheme } from "@/components/theme-provider"
+import { ThemeToggleIcon, useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -48,6 +54,8 @@ import {
 } from "@/components/ui/liquid-navbar"
 import { CustomizableSlot, useCustomization } from "@/lib/customization"
 import { useNavigation } from "@/lib/navigation"
+import { useOnboarding } from "@/lib/onboarding"
+import type { TourPageKey } from "@/lib/onboarding-content"
 import type { PageKey, SsrPayload } from "@/lib/ssr"
 import { useSubmitPending } from "@/lib/use-submit-pending"
 import { cn } from "@/lib/utils"
@@ -94,6 +102,7 @@ function ShellFrame({
 }) {
   const { resolvedTheme, toggleTheme } = useTheme()
   const { navigate, pendingPage, isNavigating } = useNavigation()
+  const { openManual, startTour } = useOnboarding()
   const {
     config,
     isAdmin,
@@ -232,17 +241,21 @@ function ShellFrame({
         liquidIcon: NimbusIcons.arrows,
         fx: "wave",
       },
-      {
-        key: "personal",
-        slotId: "nav-personal",
-        label: "Personal",
-        href: `${data.ctx}/personal`,
-        icon: <Users className="size-4 shrink-0" />,
-        liquidIcon: NimbusIcons.users,
-        fx: "drop",
-      },
+      ...(isAdmin
+        ? [
+            {
+              key: "personal" as const,
+              slotId: "nav-personal",
+              label: "Personal",
+              href: `${data.ctx}/personal`,
+              icon: <Users className="size-4 shrink-0" />,
+              liquidIcon: NimbusIcons.users,
+              fx: "drop" as const,
+            },
+          ]
+        : []),
     ],
-    [data.ctx]
+    [data.ctx, isAdmin]
   )
 
   const openPalette = useCallback(() => {
@@ -282,10 +295,51 @@ function ShellFrame({
           <Moon className="size-4 shrink-0" />
         ),
       onSelect: () => {
-        toggleTheme()
         setCommandOpen(false)
+        toggleTheme()
       },
     })
+
+    items.push(
+      {
+        id: "act-manual",
+        group: "Acciones",
+        label: "Abrir manual de uso",
+        hint: "Guía por módulos",
+        shortcut: "?",
+        icon: <BookOpen className="size-4 shrink-0" />,
+        onSelect: () => {
+          setCommandOpen(false)
+          openManual()
+        },
+      },
+      {
+        id: "act-tour-full",
+        group: "Acciones",
+        label: "Iniciar guía interactiva completa",
+        hint: isAdmin ? "Tour 4 módulos" : "Tour 3 módulos",
+        icon: <Compass className="size-4 shrink-0" />,
+        onSelect: () => {
+          setCommandOpen(false)
+          startTour("full")
+        },
+      },
+      ...(data.page !== "personal" || isAdmin
+        ? [
+            {
+              id: "act-tour-page",
+              group: "Acciones" as const,
+              label: "Tour de esta pantalla",
+              hint: "Módulo actual",
+              icon: <Compass className="size-4 shrink-0" />,
+              onSelect: () => {
+                setCommandOpen(false)
+                startTour(data.page as TourPageKey)
+              },
+            },
+          ]
+        : [])
+    )
 
     if (typeof document !== "undefined" && document.querySelector('input[name="buscar"]')) {
       items.push({
@@ -369,6 +423,8 @@ function ShellFrame({
     data.ctx,
     resolvedTheme,
     toggleTheme,
+    openManual,
+    startTour,
     isAdmin,
     setStudioOpen,
     setLiveEditMode,
@@ -462,8 +518,38 @@ function ShellFrame({
     [navigate]
   )
 
+  const currentPageLabel =
+    data.page === "home"
+      ? "Inicio"
+      : data.page === "productos"
+        ? "Productos"
+        : data.page === "movimientos"
+          ? "Movimientos"
+          : data.page === "personal"
+            ? "Personal"
+            : "Panel"
+
   return (
     <div className="liquid-canvas-bg min-h-dvh flex flex-col text-foreground">
+      {/* Barra superior de progreso en navegación suave */}
+      <AnimatePresence>
+        {isNavigating && (
+          <motion.div
+            key="route-progress"
+            aria-hidden="true"
+            initial={{ scaleX: 0.08, opacity: 1 }}
+            animate={{ scaleX: 0.86, opacity: 1 }}
+            exit={{ scaleX: 1, opacity: 0 }}
+            transition={{
+              scaleX: { duration: 0.55, ease: [0.23, 1, 0.32, 1] },
+              opacity: { duration: 0.22 },
+            }}
+            style={{ transformOrigin: "left" }}
+            className="pointer-events-none fixed inset-x-0 top-0 z-[65] h-[2.5px] bg-primary shadow-[0_0_10px_color-mix(in_srgb,var(--primary)_55%,transparent)]"
+          />
+        )}
+      </AnimatePresence>
+
       <CustomizationStudio
         ctx={data.ctx}
         companyName={data.usuario.nombreEmpresa}
@@ -622,7 +708,7 @@ function ShellFrame({
           </div>
 
           {!useSidebar && (
-            <div className="hidden items-center md:flex">
+            <div data-tour="topbar-nav" className="hidden items-center md:flex">
               {liveEditMode ? (
                 <nav className="flex items-center gap-1.5" aria-label="Navegación editable">
                   {navItems.map((item) => (
@@ -660,6 +746,7 @@ function ShellFrame({
               type="button"
               variant="outline"
               size="sm"
+              data-tour="topbar-cmd"
               onClick={openPalette}
               className="hidden h-8 gap-2 rounded-full px-2.5 text-xs text-muted-foreground sm:inline-flex"
               title="Abrir paleta de comandos (Ctrl+K)"
@@ -671,11 +758,27 @@ function ShellFrame({
               </kbd>
             </Button>
 
+            <StockAlertsBell data={data} variant="topbar" />
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              data-tour="topbar-help"
+              onClick={() => openManual()}
+              className="rounded-full"
+              aria-label="Abrir manual de uso"
+              title="Manual de uso y guía (?)"
+            >
+              <CircleHelp className="size-4 text-muted-foreground" />
+            </Button>
+
             <CustomizableSlot id="nav-theme-toggle" label="Tema">
               <Button
                 type="button"
                 variant="outline"
                 size="icon-sm"
+                data-theme-toggle="true"
                 onClick={toggleTheme}
                 className="rounded-full"
                 aria-label={
@@ -685,16 +788,16 @@ function ShellFrame({
                 }
                 title="Cambiar tema (tecla D)"
               >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="size-4 text-amber-400" />
-                ) : (
-                  <Moon className="size-4 text-slate-700" />
-                )}
+                <ThemeToggleIcon
+                  theme={resolvedTheme}
+                  className="size-4"
+                  moonClassName="text-slate-700"
+                />
               </Button>
             </CustomizableSlot>
 
             {isAdmin && (
-              <div className="hidden items-center gap-1 sm:flex">
+              <div data-tour="topbar-customize" className="hidden items-center gap-1 sm:flex">
                 <Button
                   type="button"
                   variant={liveEditMode ? "default" : "outline"}
@@ -761,6 +864,7 @@ function ShellFrame({
               type="button"
               variant="ghost"
               size="icon-sm"
+              data-tour="mobile-menu-btn"
               className="rounded-full md:hidden"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
@@ -817,6 +921,35 @@ function ShellFrame({
                   Salir
                 </Button>
               </form>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  openManual()
+                }}
+                className="gap-1.5 text-xs"
+              >
+                <BookOpen className="size-3.5" />
+                Manual de uso
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  startTour("full")
+                }}
+                className="gap-1.5 text-xs"
+              >
+                <Compass className="size-3.5" />
+                Guía interactiva
+              </Button>
             </div>
 
             {isAdmin && (
@@ -924,6 +1057,7 @@ function ShellFrame({
             <div className={cn("px-2.5 pt-3", collapsed && "flex justify-center")}>
               <button
                 type="button"
+                data-tour="sidebar-cmd"
                 onClick={openPalette}
                 title="Buscar o ir a… (Ctrl+K)"
                 aria-label="Abrir paleta de comandos"
@@ -949,6 +1083,7 @@ function ShellFrame({
             {/* Main Nav */}
             <LayoutGroup id="sidebar-nav">
               <nav
+                data-tour="sidebar-nav"
                 className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
                 aria-label="Navegación lateral"
               >
@@ -1008,8 +1143,47 @@ function ShellFrame({
               </nav>
             </LayoutGroup>
 
+            {/* Alertas & Ayuda en Sidebar */}
+            <div className={cn("px-2.5 pb-1", collapsed && "flex justify-center")}>
+              <StockAlertsBell
+                data={data}
+                variant="sidebar"
+                collapsed={collapsed}
+              />
+            </div>
+
+            <div className={cn("px-2.5 pb-2", collapsed && "flex justify-center")}>
+              <button
+                type="button"
+                data-tour="sidebar-help"
+                onClick={() => openManual()}
+                title="Manual de uso y guía (?)"
+                aria-label="Abrir manual de uso y guía"
+                className={cn(
+                  "flex items-center rounded-xl border border-transparent text-xs font-medium text-muted-foreground transition-[border-color,background-color,color] duration-150 ease-[var(--ease-out)] hover:border-border/60 hover:bg-white/50 hover:text-foreground dark:hover:bg-white/[0.07]",
+                  collapsed
+                    ? "size-9 justify-center"
+                    : "h-8.5 w-full justify-between px-2.5"
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  <CircleHelp className="size-4 shrink-0" />
+                  {!collapsed && <span>Manual / Ayuda</span>}
+                </span>
+                {!collapsed && (
+                  <kbd className="rounded-md border border-border bg-white/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground dark:bg-white/[0.08]">
+                    ?
+                  </kbd>
+                )}
+              </button>
+            </div>
+
             {/* Footer Account Menu */}
-            <div ref={accountMenuRef} className="relative border-t border-border/60 p-2.5">
+            <div
+              ref={accountMenuRef}
+              data-tour="sidebar-account"
+              className="relative border-t border-border/60 p-2.5"
+            >
               <div
                 role="menu"
                 aria-hidden={!accountMenuOpen}
@@ -1043,15 +1217,16 @@ function ShellFrame({
                     <button
                       type="button"
                       role="menuitem"
+                      data-theme-toggle="true"
                       onClick={toggleTheme}
                       className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium text-foreground transition-[background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/50 dark:hover:bg-white/[0.08]"
                     >
                       <span className="flex items-center gap-2">
-                        {resolvedTheme === "dark" ? (
-                          <Sun className="size-3.5 text-amber-400" />
-                        ) : (
-                          <Moon className="size-3.5 text-muted-foreground" />
-                        )}
+                        <ThemeToggleIcon
+                          theme={resolvedTheme}
+                          className="size-3.5"
+                          moonClassName="text-muted-foreground"
+                        />
                         <span>
                           {resolvedTheme === "dark" ? "Modo claro" : "Modo oscuro"}
                         </span>
@@ -1075,6 +1250,37 @@ function ShellFrame({
                     <kbd className="rounded border border-border bg-white/60 px-1 font-mono text-[10px] text-muted-foreground dark:bg-white/[0.08]">
                       ⌘K
                     </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false)
+                      openManual()
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium text-foreground transition-[background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/50 dark:hover:bg-white/[0.08]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <BookOpen className="size-3.5 text-muted-foreground" />
+                      <span>Manual de uso</span>
+                    </span>
+                    <kbd className="rounded border border-border bg-white/60 px-1 font-mono text-[10px] text-muted-foreground dark:bg-white/[0.08]">
+                      ?
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false)
+                      startTour("full")
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-foreground transition-[background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/50 dark:hover:bg-white/[0.08]"
+                  >
+                    <Compass className="size-3.5 text-muted-foreground" />
+                    <span>Repetir guía interactiva</span>
                   </button>
 
                   {isAdmin && (
@@ -1188,6 +1394,38 @@ function ShellFrame({
           <div className="mx-auto w-full max-w-[1380px] px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
             <div className="mb-6 flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
               <div className="min-w-0 space-y-1">
+                <nav
+                  aria-label="Ruta de navegación"
+                  className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                >
+                  {data.page === "home" ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+                      <Building2 className="size-3.5 shrink-0" />
+                      <span className="max-w-[200px] truncate">
+                        {data.usuario.nombreEmpresa || "stoNcks"}
+                      </span>
+                    </span>
+                  ) : (
+                    <a
+                      href={`${data.ctx}/inicio`}
+                      className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                    >
+                      <Building2 className="size-3.5 shrink-0" />
+                      <span className="max-w-[200px] truncate">
+                        {data.usuario.nombreEmpresa || "stoNcks"}
+                      </span>
+                    </a>
+                  )}
+                  <ChevronRight className="size-3 shrink-0 opacity-60" />
+                  <span className="font-semibold text-foreground">
+                    {currentPageLabel}
+                  </span>
+                  {isNavigating && (
+                    <span className="ml-1 inline-flex items-center rounded-full border border-border bg-white/50 px-2 py-0 text-[10px] font-medium text-muted-foreground dark:bg-white/[0.06]">
+                      Cargando…
+                    </span>
+                  )}
+                </nav>
                 <h1 className="text-2xl font-bold tracking-[-0.02em] text-foreground sm:text-[26px]">
                   {title}
                 </h1>
@@ -1233,6 +1471,7 @@ function ShellFrame({
       {/* MOBILE FLOATING LIQUID NAVBAR ("Waterline") */}
       {liveEditMode ? (
         <nav
+          data-tour="mobile-nav"
           aria-label="Edición de navegación móvil"
           className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 md:hidden"
         >
@@ -1253,7 +1492,10 @@ function ShellFrame({
         </nav>
       ) : (
         visibleNavItems.length > 0 && (
-          <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 md:hidden">
+          <div
+            data-tour="mobile-nav"
+            className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 md:hidden"
+          >
             <LiquidNavbar
               className="pointer-events-auto max-w-full"
               items={liquidNavItems}

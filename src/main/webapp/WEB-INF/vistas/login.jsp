@@ -19,6 +19,7 @@
      data-page="login"
      data-ctx="${pageContext.request.contextPath}"
      data-verificado="<c:out value='${param.verificado}'/>"
+     data-clave-actualizada="<c:out value='${param.claveActualizada}'/>"
      data-error="<c:out value='${error}'/>">
 </div>
 <div id="root"></div>

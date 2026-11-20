@@ -11,10 +11,11 @@ import {
 } from "react"
 import gsap from "gsap"
 import { AnimatePresence, motion } from "motion/react"
-import { Moon, Sun } from "lucide-react"
+import { CircleHelp } from "lucide-react"
 
+import { AuthHelpDialog } from "@/components/AuthHelpDialog"
 import { StoncksLogo } from "@/components/StoncksLogo"
-import { useTheme } from "@/components/theme-provider"
+import { ThemeToggleIcon, useTheme } from "@/components/theme-provider"
 import { LiquidNavbar, NimbusIcons } from "@/components/ui/liquid-navbar"
 import { useNavigation } from "@/lib/navigation"
 import type { PageKey, SsrPayload } from "@/lib/ssr"
@@ -102,6 +103,7 @@ function AuthShellFrame({
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const { resolvedTheme, toggleTheme } = useTheme()
+  const [helpOpen, setHelpOpen] = useState(false)
 
   useEffect(() => {
     const context = gsap.context(() => {
@@ -147,25 +149,43 @@ function AuthShellFrame({
       >
         <motion.div layout="position" className="mb-7 flex items-center justify-between gap-3">
           <StoncksLogo ctx={ctx} size="md" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={
-              resolvedTheme === "dark"
-                ? "Cambiar a modo claro"
-                : "Cambiar a modo oscuro"
-            }
-            title="Cambiar tema (tecla D)"
-            className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
-          >
-            {resolvedTheme === "dark" ? (
-              <Sun className="size-3.5 text-amber-400" />
-            ) : (
-              <Moon className="size-3.5" />
-            )}
-            <span>{resolvedTheme === "dark" ? "Claro" : "Oscuro"}</span>
-          </button>
+          <div className="liquid-glass-pill inline-flex items-center gap-0.5 p-1">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              aria-label="¿Cómo empezar en stoNcks?"
+              title="¿Cómo empezar en stoNcks?"
+              className="inline-flex size-7.5 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/75 hover:text-foreground dark:hover:bg-white/[0.12]"
+            >
+              <CircleHelp className="size-4" />
+            </button>
+            <span className="h-3.5 w-px bg-border/80" aria-hidden="true" />
+            <button
+              type="button"
+              data-theme-toggle="true"
+              onClick={toggleTheme}
+              aria-label={
+                resolvedTheme === "dark"
+                  ? "Cambiar a modo claro"
+                  : "Cambiar a modo oscuro"
+              }
+              title={
+                resolvedTheme === "dark"
+                  ? "Cambiar a modo claro (tecla D)"
+                  : "Cambiar a modo oscuro (tecla D)"
+              }
+              className="inline-flex size-7.5 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/75 hover:text-foreground dark:hover:bg-white/[0.12]"
+            >
+              <ThemeToggleIcon theme={resolvedTheme} className="size-4" />
+            </button>
+          </div>
         </motion.div>
+
+        <AuthHelpDialog
+          open={helpOpen}
+          onOpenChange={setHelpOpen}
+          activePage={activePage}
+        />
 
         <motion.div layout="position" className="mb-6">
           <h1 className="text-[26px] font-bold tracking-[-0.02em] text-foreground">

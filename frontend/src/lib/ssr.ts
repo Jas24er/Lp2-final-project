@@ -2,6 +2,7 @@ export type PageKey =
   | "login"
   | "registro"
   | "verificar"
+  | "recuperarClave"
   | "cambiarClave"
   | "home"
   | "productos"
@@ -107,9 +108,21 @@ export interface SsrPayload {
   flashSuccess: string
   flashError: string
   verificado: boolean
+  claveActualizada: boolean
   codigoDemo: string
   aliasPendiente: string
   ultimoEnvioMs: number
+  pasoRecuperacion: "solicitar" | "restablecer"
+  identificadorRecuperacion: string
+  correoEnmascarado: string
+  regDraft: {
+    nombre: string
+    empresa: string
+    aliasPrefijo: string
+    empresaSlug: string
+    correo: string
+    paso: 1 | 2
+  }
   periodo: string
   idCategoriaFiltro: string
   resumenStock: {
@@ -179,6 +192,7 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
     "login",
     "registro",
     "verificar",
+    "recuperarClave",
     "cambiarClave",
     "home",
     "productos",
@@ -188,6 +202,7 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
   const page: PageKey = validPages.includes(pageParam as PageKey)
     ? (pageParam as PageKey)
     : "home"
+  const pasoParam = new URLSearchParams(window.location.search).get("paso")
 
   const productos: ProductoItem[] = [
     {
@@ -264,23 +279,38 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
     },
   ]
 
+  const rolParam = new URLSearchParams(window.location.search).get("rol")
+  const isEmpleadoPreview = rolParam?.trim().toLowerCase() === "empleado"
+
   return {
     page,
     ctx: "",
     usuario: {
-      nombreCompleto: "Elena Ríos Mendoza",
-      nombreRol: "Administrador",
+      nombreCompleto: isEmpleadoPreview ? "Carlos Vega Soto" : "Elena Ríos Mendoza",
+      nombreRol: isEmpleadoPreview ? "Empleado" : "Administrador",
       nombreEmpresa: "Norte Logística S.A.",
-      alias: "erios",
+      alias: isEmpleadoPreview ? "cvega" : "erios",
     },
     error: "",
     exito: "",
     flashSuccess: "",
     flashError: "",
     verificado: true,
+    claveActualizada: false,
     codigoDemo: "482910",
     aliasPendiente: "erios",
     ultimoEnvioMs: Date.now() - 25000,
+    pasoRecuperacion: pasoParam === "restablecer" ? "restablecer" : "solicitar",
+    identificadorRecuperacion: "erios",
+    correoEnmascarado: "el***@nortelogistica.mx",
+    regDraft: {
+      nombre: "",
+      empresa: "",
+      aliasPrefijo: "",
+      empresaSlug: "",
+      correo: "",
+      paso: 1,
+    },
     periodo: "semana",
     idCategoriaFiltro: "",
     resumenStock: {
@@ -303,12 +333,14 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
       { fecha: "Vie", entradas: 31, salidas: 24 },
       { fecha: "Sáb", entradas: 16, salidas: 9 },
     ],
-    empleados: [
-      { nombre: "Elena Ríos Mendoza", rol: "Administrador", actividad: "Activo" },
-      { nombre: "Carlos Vega", rol: "Jefe de Bodega", actividad: "Activo" },
-      { nombre: "Lucía Paredes", rol: "Operador", actividad: "Activo" },
-      { nombre: "Mateo Navarro", rol: "Auditor", actividad: "Inactivo" },
-    ],
+    empleados: isEmpleadoPreview
+      ? []
+      : [
+          { nombre: "Elena Ríos Mendoza", rol: "Administrador", actividad: "Activo" },
+          { nombre: "Carlos Vega", rol: "Jefe de Bodega", actividad: "Activo" },
+          { nombre: "Lucía Paredes", rol: "Operador", actividad: "Activo" },
+          { nombre: "Mateo Navarro", rol: "Auditor", actividad: "Inactivo" },
+        ],
     vista: "",
     buscar: "",
     openModal: "",
@@ -527,9 +559,24 @@ export function readSsrPayload(doc: Document = document): SsrPayload | null {
     flashSuccess: attr(root, "data-flash-success"),
     flashError: attr(root, "data-flash-error"),
     verificado: attr(root, "data-verificado") === "1",
+    claveActualizada: attr(root, "data-clave-actualizada") === "1",
     codigoDemo: attr(root, "data-codigo-demo"),
     aliasPendiente: attr(root, "data-alias-pendiente"),
     ultimoEnvioMs: numAttr(root, "data-ultimo-envio"),
+    pasoRecuperacion:
+      attr(root, "data-paso-recuperacion") === "restablecer"
+        ? "restablecer"
+        : "solicitar",
+    identificadorRecuperacion: attr(root, "data-identificador-recuperacion"),
+    correoEnmascarado: attr(root, "data-correo-enmascarado"),
+    regDraft: {
+      nombre: attr(root, "data-reg-nombre"),
+      empresa: attr(root, "data-reg-empresa"),
+      aliasPrefijo: attr(root, "data-reg-alias-prefijo"),
+      empresaSlug: attr(root, "data-reg-empresa-slug"),
+      correo: attr(root, "data-reg-correo"),
+      paso: attr(root, "data-reg-paso") === "2" ? 2 : 1,
+    },
     periodo: attr(root, "data-periodo") || "mes",
     idCategoriaFiltro: attr(root, "data-cat-filtro"),
     resumenStock: {

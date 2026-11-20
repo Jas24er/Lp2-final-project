@@ -10,6 +10,7 @@ const SOFT_ROUTES: Record<string, PageKey> = {
   "/login": "login",
   "/registro": "registro",
   "/verificar": "verificar",
+  "/recuperarClave": "recuperarClave",
   "/cambiarClave": "cambiarClave",
 }
 
@@ -41,7 +42,17 @@ function matchSoftRoute(pathname: string): PageKey | null {
 }
 
 function isAuthPage(p?: PageKey | null): boolean {
-  return p === "login" || p === "registro" || p === "verificar" || p === "cambiarClave"
+  return (
+    p === "login" ||
+    p === "registro" ||
+    p === "verificar" ||
+    p === "recuperarClave" ||
+    p === "cambiarClave"
+  )
+}
+
+function isNoCachePage(p?: PageKey | null): boolean {
+  return p === "verificar" || p === "recuperarClave"
 }
 
 interface NavigationContextValue {
@@ -141,7 +152,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       }
       if (url.origin !== window.location.origin) return
       const targetRoute = matchSoftRoute(url.pathname)
-      if (!targetRoute) return
+      if (!targetRoute || isNoCachePage(targetRoute)) return
       if (url.searchParams.has("nuevo")) return
       // No hacer prefetch entre pantallas auth y app protegidas
       if (isAuthPage(currentPageRef.current) !== isAuthPage(targetRoute)) return
@@ -214,6 +225,11 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         if (targetPage) {
           const prevPage = currentPageRef.current
           const previewUrl = new URL(window.location.origin + window.location.pathname)
+          const currentParams = new URLSearchParams(window.location.search)
+          const currentRol = currentParams.get("rol")
+          if (currentRol) {
+            previewUrl.searchParams.set("rol", currentRol)
+          }
           url.searchParams.forEach((v, k) => {
             if (k !== "page") previewUrl.searchParams.set(k, v)
           })
@@ -243,8 +259,8 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         setPendingPage(targetPage)
       }
 
-      const isOneShotAction = url.searchParams.has("nuevo")
-      const cached = isOneShotAction ? undefined : cacheRef.current.get(url.href)
+      const skipCache = url.searchParams.has("nuevo") || isNoCachePage(targetPage)
+      const cached = skipCache ? undefined : cacheRef.current.get(url.href)
       if (cached && Date.now() - cached.ts < PREFETCH_TTL_MS) {
         commitEntry(cached, historyMode)
         return
@@ -255,7 +271,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
       abortRef.current = controller
       setIsNavigating(true)
 
-      const pendingPrefetch = isOneShotAction
+      const pendingPrefetch = skipCache
         ? undefined
         : inflightPrefetchRef.current.get(url.href)
       if (pendingPrefetch) {
@@ -276,7 +292,7 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         return
       }
 
-      if (!isOneShotAction) {
+      if (!skipCache) {
         cacheRef.current.set(url.href, res.entry)
       }
       commitEntry(res.entry, historyMode)

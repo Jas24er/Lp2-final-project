@@ -295,7 +295,7 @@ export function LiquidNavbar({
   const dark = tone === "dark" ? 1 : 0
   const darkRef = React.useRef(dark)
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     darkRef.current = dark
   }, [dark])
 
@@ -539,9 +539,12 @@ export function LiquidNavbar({
     return () => ro.disconnect()
   }, [])
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    if (st.current.ready && st.current.glc) {
+      draw()
+    }
     loop()
-  }, [tone, loop])
+  }, [tone, draw, loop])
 
   /* ---- interacción ---- */
   const local = (clientX: number, clientY: number) => {

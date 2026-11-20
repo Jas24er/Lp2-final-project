@@ -39,7 +39,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Usuario WHERE Alias = 'admin')
 BEGIN
     INSERT INTO dbo.Usuario (IdEmpresa, IdRol, Nombre, Alias, Correo, Clave, Actividad, ResetearClave, Activo)
     VALUES (@IdEmpresa, @IdRolAdmin, 'Administrador Principal', 'admin', 'admin@stoncks.com',
-            'REEMPLAZAR_CON_HASH_DE_GenerarHash', 'Cuenta inicial', 0, 1);
+            '$2a$12$XXpyxi.0J6AVAO3XjNsLtuTmJakyg7aYxArMK3IwasgibLytlWtlC', 'Cuenta inicial', 0, 1);
 END
 
 IF NOT EXISTS (SELECT 1 FROM dbo.Usuario WHERE Alias = 'empleado')
