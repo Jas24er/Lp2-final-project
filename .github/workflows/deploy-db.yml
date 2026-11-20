@@ -1,0 +1,29 @@
+﻿name: Deploy Database to Azure SQL
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 1. Crear esquema y tablas
+        uses: azure/sql-action@v2.3
+        with:
+          connection-string: Server=${{ secrets.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ secrets.AZURE_SQL_DATABASE }};User ID=${{ secrets.AZURE_SQL_USER }};Password=${{ secrets.AZURE_SQL_PASSWORD }};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;
+          path: './database/01_esquema_tablas.sql'
+
+      - name: 2. Crear procedimientos almacenados
+        uses: azure/sql-action@v2.3
+        with:
+          connection-string: Server=${{ secrets.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ secrets.AZURE_SQL_DATABASE }};User ID=${{ secrets.AZURE_SQL_USER }};Password=${{ secrets.AZURE_SQL_PASSWORD }};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;
+          path: './database/02_procedimientos_almacenados.sql'
+
+      - name: 3. Insertar datos de prueba
+        uses: azure/sql-action@v2.3
+        with:
+          connection-string: Server=${{ secrets.AZURE_SQL_SERVER }},1433;Initial Catalog=${{ secrets.AZURE_SQL_DATABASE }};User ID=${{ secrets.AZURE_SQL_USER }};Password=${{ secrets.AZURE_SQL_PASSWORD }};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;
+          path: './database/03_datos_prueba.sql'
