@@ -1,0 +1,10 @@
+<%
+    {
+        String cssRealPath = application.getRealPath("/assets/stoncks.css");
+        String jsRealPath = application.getRealPath("/assets/stoncks.js");
+        long cssVer = (cssRealPath != null) ? new java.io.File(cssRealPath).lastModified() : System.currentTimeMillis();
+        long jsVer = (jsRealPath != null) ? new java.io.File(jsRealPath).lastModified() : System.currentTimeMillis();
+        pageContext.setAttribute("stoncksCssVer", cssVer);
+        pageContext.setAttribute("stoncksJsVer", jsVer);
+    }
+%>
