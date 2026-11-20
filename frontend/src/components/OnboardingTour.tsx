@@ -436,50 +436,50 @@ export function OnboardingTour() {
               ¡Bienvenido a stoNcks, {firstName}!
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Te mostramos en un minuto dónde está cada herramienta para que controles tu inventario, movimientos y reportes desde el primer día.
+              Recorre en un minuto las herramientas clave para operar tu inventario desde hoy.
             </p>
 
-            <div className="mt-5 space-y-2.5 rounded-2xl border border-border/70 bg-white/40 p-4 text-xs dark:bg-white/[0.04]">
-              <div className="flex items-start gap-2.5">
+            <ul className="mt-5 space-y-2.5 border-y border-border/60 py-4 text-[13px]">
+              <li className="flex items-start gap-2.5">
                 <Compass className="mt-0.5 size-4 shrink-0 text-primary" />
-                <div>
-                  <p className="font-semibold text-foreground">
-                    {isAdmin
-                      ? "Recorrido guiado por los 4 módulos (~1 min)"
-                      : "Recorrido guiado por los 3 módulos (~1 min)"}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {isAdmin
-                      ? "Visitaremos Inicio, Productos, Movimientos y Personal destacando los controles clave en pantalla."
-                      : "Visitaremos Inicio, Productos y Movimientos destacando los controles clave en pantalla."}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
+                <span className="leading-relaxed text-muted-foreground">
+                  <strong className="font-semibold text-foreground">
+                    {isAdmin ? "Tour de 4 módulos (~1 min):" : "Tour de 3 módulos (~1 min):"}
+                  </strong>{" "}
+                  {isAdmin
+                    ? "Inicio, Productos, Movimientos y Personal."
+                    : "Inicio, Productos y Movimientos."}
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
                 <Sparkles className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                <div>
-                  <p className="font-semibold text-foreground">
-                    Adaptado a tu rol ({data.usuario.nombreRol || "Operativo"})
-                  </p>
-                  <p className="text-muted-foreground">
-                    {isAdmin
-                      ? "Incluye gestión de equipo y personalización visual de empresa."
-                      : "Enfocado en el manejo diario de productos, movimientos y consultas."}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
+                <span className="leading-relaxed text-muted-foreground">
+                  <strong className="font-semibold text-foreground">
+                    Adaptado a tu rol ({data.usuario.nombreRol || "Operativo"}):
+                  </strong>{" "}
+                  {isAdmin
+                    ? "incluye equipo y personalización visual."
+                    : "enfocado en catálogo, movimientos y alertas."}
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
                 <Keyboard className="mt-0.5 size-4 shrink-0 text-sky-500" />
-                <div>
-                  <p className="font-semibold text-foreground">
-                    Manual consultable en todo momento
-                  </p>
-                  <p className="text-muted-foreground">
-                    Presiona <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">?</kbd> o abre <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">⌘K</kbd> cuando quieras repasar un flujo o imprimir el manual en PDF.
-                  </p>
-                </div>
-              </div>
-            </div>
+                <span className="leading-relaxed text-muted-foreground">
+                  <strong className="font-semibold text-foreground">
+                    Ayuda instantánea:
+                  </strong>{" "}
+                  pulsa{" "}
+                  <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px] text-foreground">
+                    ?
+                  </kbd>{" "}
+                  para abrir el manual o{" "}
+                  <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px] text-foreground">
+                    ⌘K
+                  </kbd>{" "}
+                  para navegar.
+                </span>
+              </li>
+            </ul>
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
               <Button
@@ -636,12 +636,12 @@ export function OnboardingTour() {
               <h3 className="text-base font-bold tracking-tight text-foreground">
                 {resolvedTitle}
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
                 {resolvedDesc}
               </p>
 
               {resolvedTip && (
-                <div className="mt-3 rounded-xl border border-border/70 bg-white/45 px-3 py-2 text-[11px] leading-relaxed text-foreground/85 dark:bg-white/[0.05]">
+                <div className="mt-3 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                   {resolvedTip}
                 </div>
               )}
@@ -724,7 +724,7 @@ export function OnboardingTour() {
               ¡Listo para operar en stoNcks!
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Ya conoces las herramientas principales. Puedes consultar el Manual de Uso completo, imprimirlo en PDF o repetir este tour cuando quieras.
+              Ya conoces lo esencial. Puedes abrir el manual o repetir el recorrido cuando quieras.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">

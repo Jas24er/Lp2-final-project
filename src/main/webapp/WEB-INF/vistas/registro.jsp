@@ -18,7 +18,13 @@
 <div id="stoncks-ssr" hidden
      data-page="registro"
      data-ctx="${pageContext.request.contextPath}"
-     data-error="<c:out value='${error}'/>">
+     data-error="<c:out value='${error}'/>"
+     data-reg-nombre="<c:out value='${regNombre}'/>"
+     data-reg-empresa="<c:out value='${regEmpresa}'/>"
+     data-reg-alias-prefijo="<c:out value='${regAliasPrefijo}'/>"
+     data-reg-empresa-slug="<c:out value='${regEmpresaSlug}'/>"
+     data-reg-correo="<c:out value='${regCorreo}'/>"
+     data-reg-paso="<c:out value='${regPaso}'/>">
 </div>
 <div id="root"></div>
 <script type="module" src="${pageContext.request.contextPath}/assets/stoncks.js?v=${stoncksJsVer}"></script>

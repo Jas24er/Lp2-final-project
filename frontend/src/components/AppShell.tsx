@@ -41,7 +41,7 @@ import { toast } from "sonner"
 import { CustomizationStudio } from "@/components/CustomizationStudio"
 import { StockAlertsBell } from "@/components/StockAlertsBell"
 import { StoncksLogo } from "@/components/StoncksLogo"
-import { useTheme } from "@/components/theme-provider"
+import { ThemeToggleIcon, useTheme } from "@/components/theme-provider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -295,8 +295,8 @@ function ShellFrame({
           <Moon className="size-4 shrink-0" />
         ),
       onSelect: () => {
-        toggleTheme()
         setCommandOpen(false)
+        toggleTheme()
       },
     })
 
@@ -778,6 +778,7 @@ function ShellFrame({
                 type="button"
                 variant="outline"
                 size="icon-sm"
+                data-theme-toggle="true"
                 onClick={toggleTheme}
                 className="rounded-full"
                 aria-label={
@@ -787,11 +788,11 @@ function ShellFrame({
                 }
                 title="Cambiar tema (tecla D)"
               >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="size-4 text-amber-400" />
-                ) : (
-                  <Moon className="size-4 text-slate-700" />
-                )}
+                <ThemeToggleIcon
+                  theme={resolvedTheme}
+                  className="size-4"
+                  moonClassName="text-slate-700"
+                />
               </Button>
             </CustomizableSlot>
 
@@ -1216,15 +1217,16 @@ function ShellFrame({
                     <button
                       type="button"
                       role="menuitem"
+                      data-theme-toggle="true"
                       onClick={toggleTheme}
                       className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-medium text-foreground transition-[background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/50 dark:hover:bg-white/[0.08]"
                     >
                       <span className="flex items-center gap-2">
-                        {resolvedTheme === "dark" ? (
-                          <Sun className="size-3.5 text-amber-400" />
-                        ) : (
-                          <Moon className="size-3.5 text-muted-foreground" />
-                        )}
+                        <ThemeToggleIcon
+                          theme={resolvedTheme}
+                          className="size-3.5"
+                          moonClassName="text-muted-foreground"
+                        />
                         <span>
                           {resolvedTheme === "dark" ? "Modo claro" : "Modo oscuro"}
                         </span>

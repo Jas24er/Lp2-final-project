@@ -332,7 +332,7 @@ export function CustomizationProvider({
   }, [config.accentPreset, config.customPrimaryHex, resolvedTheme])
 
   // Apply CSS custom properties to documentElement
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const root = document.documentElement
     const fg = contrastForegroundForHex(activePrimaryHex)
     const isMono = config.accentPreset === "stoncks"

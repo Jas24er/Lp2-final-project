@@ -261,6 +261,7 @@
 }
 
 .liquid-glass-pill {
+    border-radius: 9999px;
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(14px) saturate(1.35);
     backdrop-filter: blur(14px) saturate(1.35);
@@ -820,11 +821,38 @@
     }
 }
 
-/* View Transitions API: circular reveal al cambiar tema */
+/* View Transitions API: crossfade limpio y ágil (sin formas geométricas) */
+:root[data-theme-transition]::view-transition-group(root) {
+    animation-duration: 0s;
+}
+
 :root[data-theme-transition]::view-transition-old(root),
 :root[data-theme-transition]::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
+}
+
+:root[data-theme-transition]::view-transition-old(root) {
+    z-index: 1;
+}
+
+:root[data-theme-transition]::view-transition-new(root) {
+    z-index: 9999;
+}
+
+/* Fallback suave (sin transition: all) para navegadores sin View Transitions API */
+:root[data-theme-fallback] body,
+:root[data-theme-fallback] .liquid-canvas-bg,
+:root[data-theme-fallback] .liquid-glass-card,
+:root[data-theme-fallback] .liquid-glass-chrome,
+:root[data-theme-fallback] .liquid-glass-elevated,
+:root[data-theme-fallback] .liquid-glass-pill,
+:root[data-theme-fallback] [data-slot="card"],
+:root[data-theme-fallback] button {
+    transition:
+        background-color 200ms var(--ease-out),
+        color 200ms var(--ease-out),
+        border-color 200ms var(--ease-out) !important;
 }
 
 /* Soft route enter transition */

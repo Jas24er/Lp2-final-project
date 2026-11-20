@@ -23,7 +23,7 @@ public abstract class EntidadBase {
     /**
      * Método auxiliar protegido accesible únicamente para subclases y paquete model.
      */
-    protected String normalizarTexto(String texto) {
+    protected final String normalizarTexto(String texto) {
         return texto == null ? "" : texto.trim();
     }
 

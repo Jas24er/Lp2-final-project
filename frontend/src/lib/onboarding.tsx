@@ -81,7 +81,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   )
 }
 
-export function defaultManualSectionForPage(page: PageKey): string {
+export function defaultManualSectionForPage(page: PageKey, isAdmin = true): string {
   switch (page) {
     case "home":
       return "inicio"
@@ -90,7 +90,7 @@ export function defaultManualSectionForPage(page: PageKey): string {
     case "movimientos":
       return "movimientos"
     case "personal":
-      return "personal"
+      return isAdmin ? "personal" : "primeros-pasos"
     default:
       return "primeros-pasos"
   }
@@ -232,14 +232,14 @@ export function OnboardingProvider({
       e.preventDefault()
       setManualOpen((prev) => {
         if (!prev) {
-          setManualSection("primeros-pasos")
+          setManualSection(defaultManualSectionForPage(data.page, isAdmin))
         }
         return !prev
       })
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [isAppPage, phase])
+  }, [isAppPage, phase, data.page, isAdmin])
 
   const openManual = React.useCallback(
     (sectionId?: string) => {
@@ -250,10 +250,10 @@ export function OnboardingProvider({
           setPersisted(writePersistedOnboarding(storageKey, "dismissed"))
         }
       }
-      setManualSection(sectionId ?? "primeros-pasos")
+      setManualSection(sectionId ?? defaultManualSectionForPage(data.page, isAdmin))
       setManualOpen(true)
     },
-    [phase, persisted, storageKey]
+    [phase, persisted, storageKey, data.page, isAdmin]
   )
 
   const closeManual = React.useCallback(() => {

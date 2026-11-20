@@ -30,13 +30,22 @@ export interface ManualSectionDef {
   faqs?: { q: string; a: string }[]
 }
 
+export type AuthHelpIconKey = "login" | "building" | "shield" | "key"
+
+export interface AuthHelpStep {
+  lead: string
+  detail: string
+}
+
 export interface AuthHelpItem {
-  id: string
+  id: "acceso-colaborador" | "registro" | "verificar" | "recuperar-clave"
   pages: PageKey[]
-  badge: string
+  tabLabel: string
+  iconKey: AuthHelpIconKey
   title: string
-  description: string
-  bullets: string[]
+  subtitle: string
+  steps: AuthHelpStep[]
+  quickFacts: { label: string; value: string }[]
 }
 
 export const PAGE_ROUTE_MAP: Record<TourPageKey, string> = {
@@ -69,11 +78,11 @@ export const TOUR_STEPS: TourStepDef[] = [
         : "Navegación entre módulos operativos",
     description: (isAdmin) =>
       isAdmin
-        ? "Desde aquí te mueves al instante entre Inicio, Productos, Movimientos y Personal sin recargar la página."
-        : "Desde aquí te mueves al instante entre Inicio, Productos y Movimientos sin recargar la página.",
+        ? "Cambia al instante entre Inicio, Productos, Movimientos y Personal sin recargar la página."
+        : "Cambia al instante entre Inicio, Productos y Movimientos sin recargar la página.",
     tip: (isAdmin) =>
       isAdmin
-        ? "En escritorio puedes contraer la barra lateral o cambiarla a barra superior desde Personalizar UI."
+        ? "En escritorio puedes contraer la barra lateral o cambiarla a barra superior desde Personalizar."
         : "El módulo de Personal permanece oculto para cuentas de Empleado.",
     placement: "right",
   },
@@ -82,10 +91,10 @@ export const TOUR_STEPS: TourStepDef[] = [
     page: "home",
     moduleLabel: "Productividad",
     targets: ['[data-tour="sidebar-cmd"]', '[data-tour="topbar-cmd"]'],
-    title: "Paleta de comandos rápida (⌘K)",
+    title: "Paleta de comandos (⌘K)",
     description:
-      "Abre un buscador universal para saltar de módulo, cambiar el tema claro/oscuro, abrir este manual o localizar un SKU directamente.",
-    tip: "Presiona Ctrl + K (o Cmd + K en Mac) desde cualquier pantalla.",
+      "Buscador universal para saltar de módulo, cambiar el tema, abrir el manual o ubicar un SKU.",
+    tip: "Pulsa Ctrl + K (o Cmd + K en Mac) desde cualquier pantalla.",
     placement: "right",
   },
   {
@@ -94,9 +103,9 @@ export const TOUR_STEPS: TourStepDef[] = [
     moduleLabel: "Inicio",
     slotId: "home-kpi-strip",
     targets: ['[data-tour="home-kpis"]'],
-    title: "Indicadores clave de inventario",
+    title: "Indicadores de inventario",
     description:
-      "Visualiza en un vistazo el stock total disponible, cuántos productos están en stock bajo, cuántos están agotados y la cobertura operativa.",
+      "Consulta el stock disponible, productos en stock bajo, agotados y cobertura operativa.",
     placement: "bottom",
   },
   {
@@ -107,8 +116,8 @@ export const TOUR_STEPS: TourStepDef[] = [
     targets: ['[data-tour="home-restock"]', '[data-tour="home-charts"]'],
     title: "Gráficas y reposición en 1 clic",
     description:
-      "Consulta la distribución por categoría y tendencia de entradas/salidas. En Reposición prioritaria, pulsa «Reabastecer» para abrir Movimientos con el SKU y cantidad sugerida listos.",
-    tip: "También puedes filtrar por categoría o cambiar el periodo (día, semana, mes) desde los selectores de las gráficas.",
+      "Revisa la distribución por categoría y tendencia de flujo. En Reposición prioritaria, pulsa «Reabastecer» para abrir Movimientos prellenado.",
+    tip: "Filtra por categoría o periodo (día, semana, mes) desde los selectores.",
     placement: "top",
   },
   {
@@ -118,8 +127,8 @@ export const TOUR_STEPS: TourStepDef[] = [
     targets: ['[data-tour="prod-actions"]'],
     title: "Catálogo, categorías y unidades",
     description:
-      "Administra Categorías y Unidades de medida, exporta tu catálogo visible a CSV o registra nuevos productos con SKU, precio, imagen y stock mínimo.",
-    tip: "Tip: crea primero tus Unidades y Categorías antes de dar de alta un nuevo SKU.",
+      "Gestiona Categorías y Unidades, exporta el catálogo visible a CSV o agrega productos con SKU, precio y mínimo.",
+    tip: "Crea primero tus Unidades y Categorías antes de registrar un SKU.",
     placement: "bottom",
   },
   {
@@ -129,8 +138,8 @@ export const TOUR_STEPS: TourStepDef[] = [
     targets: ['[data-tour="prod-toolbar"]'],
     title: "Buscador, filtros y vista dual",
     description:
-      "Busca por nombre o SKU, filtra por categoría o estado (En stock, Stock bajo, Agotados) y alterna entre vista Catálogo en tarjetas o Tabla compacta.",
-    tip: "Pulsa la tecla / fuera de campos de texto para enfocar el buscador al instante.",
+      "Filtra por nombre, SKU, categoría o estado y alterna entre vista Catálogo o Tabla.",
+    tip: "Pulsa / fuera de campos de texto para enfocar el buscador.",
     placement: "bottom",
   },
   {
@@ -138,10 +147,10 @@ export const TOUR_STEPS: TourStepDef[] = [
     page: "movimientos",
     moduleLabel: "Movimientos",
     targets: ['[data-tour="mov-actions"]'],
-    title: "Registro de movimientos y carga masiva",
+    title: "Movimientos y carga masiva",
     description:
-      "Registra entradas, salidas, traslados entre bodegas y ajustes. Usa «Carga masiva» para mover varios productos a la vez o «Escáner» si usas lector de código de barras.",
-    tip: "Cada movimiento actualiza el stock al momento y guarda cuántas unidades había antes y después.",
+      "Registra entradas, salidas, transferencias y ajustes. Usa «Carga masiva» para varios SKUs o «Escáner» con lector.",
+    tip: "Cada movimiento actualiza el stock al instante y guarda saldo previo y posterior.",
     placement: "bottom",
   },
   {
@@ -150,10 +159,10 @@ export const TOUR_STEPS: TourStepDef[] = [
     moduleLabel: "Movimientos",
     slotId: "mov-kpi-strip",
     targets: ['[data-tour="mov-kpis"]', '[data-tour="mov-filters"]'],
-    title: "Filtros rápidos, comprobante y anulación",
+    title: "Filtros, comprobante y anulación",
     description:
-      "Haz clic en cualquier tarjeta superior para filtrar por tipo, o combina bodega y fecha abajo. Al abrir un movimiento puedes imprimir su comprobante o anularlo si hubo un error.",
-    tip: "Los movimientos no se borran del historial: al anular uno, el stock vuelve a su estado anterior automáticamente.",
+      "Filtra por tipo desde las tarjetas superiores o por bodega y fecha abajo. Al abrir un movimiento puedes imprimir o anular.",
+    tip: "Al anular, el historial se conserva y el stock vuelve a su estado anterior.",
     placement: "bottom",
   },
   {
@@ -164,7 +173,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     targets: ['[data-tour="per-actions"]'],
     title: "Alta de colaboradores y roles",
     description:
-      "Como Administrador puedes crear cuentas para tu equipo asignando rol (Administrador o Empleado) y una clave temporal que deberán cambiar al primer ingreso.",
+      "Crea cuentas para tu equipo con rol Administrador o Empleado y una clave temporal para su primer acceso.",
     placement: "bottom",
   },
   {
@@ -173,9 +182,9 @@ export const TOUR_STEPS: TourStepDef[] = [
     moduleLabel: "Personal",
     adminOnly: true,
     targets: ['[data-tour="per-toolbar"]'],
-    title: "Directorio, copia rápida y estado de acceso",
+    title: "Directorio y estado de acceso",
     description:
-      "Filtra colaboradores activos, inactivos o con cambio de clave pendiente, busca por nombre, alias o correo, y haz clic en cualquier fila o tarjeta para gestionar su acceso.",
+      "Filtra activos, inactivos o clave pendiente, busca por nombre o correo y abre cualquier fila para editar su acceso.",
     placement: "bottom",
   },
   {
@@ -188,10 +197,10 @@ export const TOUR_STEPS: TourStepDef[] = [
       '[data-tour="sidebar-account"]',
       '[data-tour="mobile-menu-btn"]',
     ],
-    title: "Personaliza la interfaz de tu empresa",
+    title: "Personaliza la interfaz",
     description:
-      "Como Administrador puedes abrir «Personalizar UI» (colores, logo propio, densidad, estilo de navegación) y activar «Editar botones» para ocultar o mostrar controles por módulo.",
-    tip: "En diseño lateral encontrarás estas opciones en el menú de tu cuenta (abajo a la izquierda).",
+      "Abre «Personalizar» para ajustar colores, logo, densidad y barra de navegación, o «Editar botones» para ocultar controles.",
+    tip: "En diseño lateral encontrarás estas opciones en el menú de tu cuenta.",
     placement: "top",
   },
   {
@@ -199,10 +208,10 @@ export const TOUR_STEPS: TourStepDef[] = [
     page: "current",
     moduleLabel: "Centro de Ayuda",
     targets: ['[data-tour="sidebar-help"]', '[data-tour="topbar-help"]'],
-    title: "Manual de Uso y guía siempre disponibles",
+    title: "Manual siempre disponible",
     description:
-      "Cuando necesites repasar un proceso, consultar atajos o imprimir el manual en PDF, abre «Manual / Ayuda» desde aquí, presiona la tecla ? o búscalo en ⌘K.",
-    tip: "Desde el Manual puedes volver a ejecutar el tour completo o solo el de la pantalla actual.",
+      "Consulta guías rápidas, atajos o exporta el manual en PDF desde aquí, pulsando ? o desde ⌘K.",
+    tip: "Dentro del manual puedes repetir el tour completo o solo el de la pantalla actual.",
     placement: "right",
   },
 ]
@@ -214,255 +223,255 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
     shortTitle: "Primeros pasos",
     iconKey: "rocket",
     summary:
-      "stoNcks te ayuda a llevar el control de tu inventario, recibir avisos cuando falta mercancía y organizar a tu equipo. Te recomendamos empezar en este orden:",
+      "Controla tu inventario, detecta faltantes a tiempo y organiza a tu equipo en cinco pasos.",
     steps: [
       {
-        title: "1. Configura Unidades de Medida y Categorías",
+        title: "Configura Unidades y Categorías",
         detail:
-          "En el módulo Productos abre «Unidades» (ej. Pieza, Caja, Kilogramo) y luego «Categorías» para asociar cada familia de producto con su unidad base.",
+          "En Productos, abre «Unidades» (Pieza, Caja, kg) y luego «Categorías» para dar de alta tus familias.",
       },
       {
-        title: "2. Registra tus Productos (SKU)",
+        title: "Registra tus Productos (SKU)",
         detail:
-          "Pulsa «Agregar producto», define un código SKU único, precio, stock inicial, stock mínimo de alerta y opcionalmente una imagen.",
+          "Pulsa «Agregar producto» y define SKU único, precio, stock inicial, stock mínimo e imagen opcional.",
       },
       {
-        title: "3. Registra entradas y salidas en Movimientos",
+        title: "Anota entradas y salidas en Movimientos",
         detail:
-          "Cada compra, venta, traslado entre bodegas o ajuste se anota en Movimientos, uno por uno o varios juntos con «Carga masiva».",
+          "Registra compras, ventas, traslados o ajustes uno por uno o varios juntos con «Carga masiva».",
       },
       {
-        title: "4. Monitorea alertas en Inicio",
+        title: "Vigila alertas desde Inicio",
         detail:
-          "El panel principal calcula automáticamente existencias bajas o agotadas y ofrece el botón «Reabastecer» para generar una Entrada prellenada en un clic.",
+          "El panel detecta stock bajo o agotado y ofrece «Reabastecer» para generar una Entrada en un clic.",
       },
       {
-        title: "5. Invita a tu equipo en Personal (solo Administradores)",
+        title: "Invita a tu equipo en Personal",
         detail:
-          "Los administradores pueden dar de alta empleados en el módulo exclusivo de Personal con una clave temporal obligatoria que el usuario renovará al primer ingreso.",
+          "Solo Administradores: crea cuentas de colaborador con clave temporal obligatoria para su primer ingreso.",
       },
     ],
     highlights: [
       {
-        label: "Navegación sin recargas",
+        label: "Navegación instantánea",
         description:
-          "Cambia entre Inicio, Productos, Movimientos y Personal desde la barra lateral, barra superior o barra flotante móvil.",
+          "Cambia entre módulos sin recargar la página desde la barra principal.",
       },
       {
-        label: "Temas Claro / Oscuro",
+        label: "Modo Claro / Oscuro",
         description:
-          "Alterna el modo visual desde el botón de tema o pulsando la tecla D.",
+          "Alterna el tema visual desde el selector o pulsando la tecla D.",
       },
     ],
   },
   {
     id: "inicio",
-    title: "Inicio: Dashboard y Reposición Prioritaria",
-    shortTitle: "Inicio (Dashboard)",
+    title: "Inicio: Dashboard y reposición",
+    shortTitle: "Inicio",
     modulePage: "home",
     iconKey: "home",
     summary:
-      "Pantalla ejecutiva que resume la salud del inventario en tiempo real, la distribución por categoría, el flujo reciente de entradas vs salidas y los SKUs críticos.",
+      "Resumen en tiempo real de tus existencias, flujo de movimientos y productos urgentes.",
     highlights: [
       {
         label: "Banda de KPIs",
         description:
-          "Muestra Stock disponible, Stock bajo (en o por debajo del mínimo), Agotados (0 unidades) y Salud operativa (% de cobertura).",
+          "Muestra stock disponible, stock bajo, agotados y cobertura operativa.",
       },
       {
         label: "Distribución por categoría",
         description:
-          "Gráfica de dona interactiva: haz clic en cualquier categoría de la leyenda para ocultarla o resaltarla, o usa el filtro superior por categoría.",
+          "Gráfica de dona interactiva; pulsa una categoría en la leyenda para filtrarla.",
       },
       {
         label: "Tendencia de movimientos",
         description:
-          "Comparativa de Entradas y Salidas filtrable por Último día, Última semana o Último mes, con series activables desde la leyenda.",
+          "Compara entradas y salidas por día, semana o mes.",
       },
       {
         label: "Reposición prioritaria",
         description:
-          "Lista hasta 5 SKUs críticos ordenados por urgencia. Pulsar «Reabastecer» navega a Movimientos con el modal de Entrada prellenado con la cantidad sugerida.",
+          "Lista los 5 SKUs más urgentes ordenados por nivel de alerta.",
       },
     ],
     steps: [
       {
-        title: "Reabastecer un SKU desde una alerta",
+        title: "Reabastecer desde una alerta",
         detail:
-          "En la tarjeta «Reposición prioritaria», ubica el producto marcado en ámbar o rojo y haz clic en «Reabastecer». Verifica bodega destino y confirma.",
+          "En «Reposición prioritaria», pulsa «Reabastecer» en un SKU ámbar o rojo; solo confirma bodega y cantidad.",
       },
       {
-        title: "Analizar un periodo específico",
+        title: "Comparar periodos de flujo",
         detail:
-          "Usa el selector de periodo en la gráfica de Tendencia («Último día», «Última semana» o «Último mes») para contrastar picos de entrada y salida.",
+          "Cambia entre «Último día», «Última semana» y «Último mes» en el selector de la gráfica de tendencia.",
       },
     ],
   },
   {
     id: "productos",
-    title: "Productos, Categorías y Unidades",
+    title: "Productos, categorías y unidades",
     shortTitle: "Productos",
     modulePage: "productos",
     iconKey: "package",
     summary:
-      "Aquí administras todos tus productos, sus precios, el mínimo permitido antes de recibir alerta, sus categorías y unidades de medida.",
+      "Administra tu catálogo, precios, stock mínimo de alerta, categorías y unidades de medida.",
+    highlights: [
+      {
+        label: "Filtros de estado",
+        description:
+          "Alterna al instante entre Todos, En stock, Stock bajo y Agotados.",
+      },
+      {
+        label: "Vista Catálogo o Tabla",
+        description:
+          "Cambia entre tarjetas visuales con foto o tabla compacta de datos.",
+      },
+    ],
     steps: [
       {
         title: "Crear o editar un producto",
         detail:
-          "Usa «Agregar producto» para dar de alta un nuevo SKU. Para editarlo, haz clic sobre cualquier tarjeta del catálogo o fila de la tabla.",
+          "Pulsa «Agregar producto» para crear un SKU, o haz clic en cualquier tarjeta o fila para editarlo.",
       },
       {
-        title: "Gestionar Categorías y Unidades",
+        title: "Administrar Categorías y Unidades",
         detail:
-          "Los botones «Categorías» y «Unidades» en la cabecera abren sus sub-modales integrados para crear, editar o desactivar registros sin salir del módulo.",
+          "Usa «Categorías» y «Unidades» en la cabecera para gestionar registros sin salir de la pantalla.",
       },
       {
-        title: "Copiar SKU y exportar CSV",
+        title: "Copiar SKU o exportar CSV",
         detail:
-          "Haz clic sobre el código SKU en tarjetas o tabla para copiarlo al portapapeles. Usa «Exportar CSV» para descargar los productos visibles filtrados.",
+          "Haz clic sobre el código SKU para copiarlo al portapapeles, o usa «Exportar CSV» para descargar la vista filtrada.",
       },
       {
-        title: "Eliminación segura (mantener presionado)",
+        title: "Eliminar de forma segura",
         detail:
-          "Para evitar bajas accidentales, el botón de eliminar dentro del detalle exige mantener presionado ~1.5 segundos hasta completar la barra de confirmación.",
-      },
-    ],
-    highlights: [
-      {
-        label: "Chips de estado rápido",
-        description:
-          "Filtra al instante entre Todos, En stock, Stock bajo y Agotados.",
-      },
-      {
-        label: "Vista Catálogo y Tabla",
-        description:
-          "Alterna entre tarjetas visuales con fotografía del producto o tabla tabular densa.",
+          "Dentro del detalle del producto, mantén presionado el botón eliminar ~1.5 segundos para confirmar.",
       },
     ],
   },
   {
     id: "movimientos",
-    title: "Movimientos de Inventario",
+    title: "Movimientos de inventario",
     shortTitle: "Movimientos",
     modulePage: "movimientos",
     iconKey: "arrows",
     summary:
-      "Historial completo de entradas y salidas. Cada movimiento actualiza el stock al instante y guarda cuántas unidades había antes y después, las bodegas, el motivo y quién lo registró.",
+      "Historial auditable que actualiza el stock al instante y guarda saldo previo, bodegas y responsable.",
     highlights: [
       {
         label: "Entrada",
         description:
-          "Suma unidades en una bodega (compras, recepciones o inventario inicial).",
+          "Suma unidades por compras, recepciones o inventario inicial.",
       },
       {
         label: "Salida",
         description:
-          "Descuenta unidades de una bodega (ventas, entregas internas o consumo).",
+          "Descuenta unidades por ventas, entregas o consumo.",
       },
       {
         label: "Transferencia",
         description:
-          "Registra el traslado de mercancía entre una bodega de origen y una de destino.",
+          "Mueve mercancía de una bodega de origen a otra de destino.",
       },
       {
         label: "Ajuste",
         description:
-          "Corrige diferencias encontradas durante conteos o revisiones físicas.",
+          "Corrige diferencias detectadas en conteos físicos.",
       },
     ],
     steps: [
       {
-        title: "Registrar movimiento unitario o con lector",
+        title: "Registrar movimiento o usar escáner",
         detail:
-          "Pulsa «Nuevo movimiento», elige tipo, producto, bodegas, cantidad y motivo (opcionalmente lote y foto). El botón «Escáner» enfoca el buscador para pistolas de código de barras.",
+          "Pulsa «Nuevo movimiento», elige tipo, producto, bodegas, cantidad y motivo. «Escáner» enfoca el buscador para lector de barras.",
       },
       {
-        title: "Carga masiva de varios productos",
+        title: "Procesar varios productos juntos",
         detail:
-          "Abre «Carga masiva» para agregar varias filas de productos y registrarlas todas juntas en un solo envío.",
+          "Usa «Carga masiva» para agregar múltiples filas y registrarlas en un solo envío.",
       },
       {
-        title: "Comprobante imprimible y anulación",
+        title: "Imprimir comprobante o anular",
         detail:
-          "Haz clic en cualquier movimiento para abrir su comprobante, imprimirlo o anularlo manteniendo presionado. Al anularlo, el stock vuelve a su estado anterior sin borrar el registro del historial.",
+          "Abre cualquier registro para imprimir su comprobante o anularlo manteniendo presionado; el stock se revierte sin borrar el historial.",
       },
     ],
   },
   {
     id: "personal",
-    title: "Personal, Roles y Claves Temporales",
-    shortTitle: "Personal y Roles",
+    title: "Personal, roles y claves",
+    shortTitle: "Personal y roles",
     modulePage: "personal",
     adminOnly: true,
     iconKey: "users",
     summary:
-      "Módulo exclusivo para Administradores. Permite gestionar el directorio organizacional de usuarios de la empresa, sus roles y el restablecimiento de claves temporales.",
+      "Directorio exclusivo de Administradores para crear cuentas, asignar roles y gestionar claves temporales.",
     adminNote:
-      "El acceso a Personal está restringido exclusivamente al rol Administrador. Las cuentas con rol Empleado operan sobre Inicio, Productos y Movimientos sin acceso al directorio ni a la gestión de usuarios.",
+      "Solo el rol Administrador accede a Personal. Los Empleados operan Inicio, Productos y Movimientos sin ver el directorio.",
     steps: [
       {
-        title: "Alta de colaborador con clave temporal",
+        title: "Dar de alta un colaborador",
         detail:
-          "Como Administrador, pulsa «Agregar colaborador», ingresa nombre completo, alias único, correo, rol y clave temporal. La cuenta se crea con cambio de clave obligatorio.",
+          "Pulsa «Agregar colaborador» e ingresa nombre, alias único, correo, rol y clave temporal obligatoria.",
       },
       {
-        title: "Flujo de primer ingreso del empleado",
+        title: "Primer ingreso del colaborador",
         detail:
-          "Al iniciar sesión con su clave temporal, stoNcks redirige automáticamente a la pantalla de Cambio de Clave antes de habilitar el acceso a los módulos.",
+          "Al entrar con su clave temporal, stoNcks exige definir una contraseña personal antes de abrir los módulos.",
       },
       {
-        title: "Filtros y copia rápida",
+        title: "Auditar accesos y copiar datos",
         detail:
-          "Usa los chips Activos, Inactivos y Clave pendiente para auditar quién falta por renovar su contraseña, o haz clic en alias/correo para copiarlos.",
+          "Filtra por Activos, Inactivos o Clave pendiente, y haz clic sobre alias o correo para copiarlos.",
       },
     ],
   },
   {
     id: "productividad",
-    title: "Atajos de Teclado y Personalización",
+    title: "Atajos y personalización",
     shortTitle: "Atajos y UI",
     iconKey: "sparkles",
     summary:
-      "Herramientas integradas para navegar sin soltar el teclado y adaptar la apariencia visual de stoNcks a la identidad de tu empresa.",
+      "Navega más rápido con el teclado y adapta la apariencia visual de tu empresa.",
     shortcuts: [
-      { keys: ["Ctrl", "K"], action: "Abrir Paleta de comandos (⌘K en Mac)" },
-      { keys: ["/"], action: "Enfocar el buscador de Productos, Movimientos o Personal" },
-      { keys: ["D"], action: "Alternar entre modo Claro y modo Oscuro" },
-      { keys: ["?"], action: "Abrir o cerrar este Manual de Uso" },
-      { keys: ["Esc"], action: "Cerrar ventanas, paleta o salir de la guía interactiva" },
-      { keys: ["←", "→"], action: "Retroceder o avanzar pasos durante el Tour guiado" },
+      { keys: ["Ctrl", "K"], action: "Abrir paleta de comandos (⌘K en Mac)" },
+      { keys: ["/"], action: "Enfocar buscador de la pantalla actual" },
+      { keys: ["D"], action: "Alternar modo Claro / Oscuro" },
+      { keys: ["?"], action: "Abrir o cerrar este manual" },
+      { keys: ["Esc"], action: "Cerrar ventanas, paleta o tour guiado" },
+      { keys: ["←", "→"], action: "Cambiar de paso durante el tour guiado" },
     ],
     adminNote:
-      "Los Administradores cuentan además con «Personalizar UI» (diseño lateral o barra superior, color de acento, logotipo de empresa, radios, densidad e intensidad del cristal) y «Editar botones» para ocultar o mostrar botones específicos por módulo.",
+      "Administradores: usa «Personalizar» para ajustar diseño, acento, logo, radios, densidad y cristal, o «Editar botones» para ocultar controles por módulo.",
   },
   {
     id: "faq",
-    title: "Preguntas Frecuentes (FAQ)",
-    shortTitle: "Preguntas (FAQ)",
+    title: "Preguntas frecuentes",
+    shortTitle: "Preguntas",
     iconKey: "help",
     summary:
-      "Respuestas rápidas a las dudas más habituales durante la operación diaria y la revisión del sistema.",
+      "Respuestas directas a las dudas más comunes durante la operación diaria.",
     faqs: [
       {
-        q: "¿Por qué al anular un movimiento sigue apareciendo en el listado?",
-        a: "Para conservar el historial completo de lo que ocurrió en bodega: en lugar de borrarlo, el movimiento queda marcado como ANULADO y el sistema devuelve o descuenta las unidades automáticamente.",
+        q: "¿Por qué un movimiento anulado sigue visible en el historial?",
+        a: "Para mantener la trazabilidad completa: queda marcado como ANULADO y el sistema revierte las unidades en bodega automáticamente.",
       },
       {
-        q: "¿Por qué una cuenta nueva pide cambiar la contraseña apenas entra?",
-        a: "Cuando un Administrador da de alta un colaborador (o marca restablecer clave), se activa el bloqueo de clave temporal por seguridad hasta que el usuario defina su contraseña personal.",
+        q: "¿Por qué una cuenta nueva pide cambiar contraseña al entrar?",
+        a: "Por seguridad, toda alta o restablecimiento con clave temporal obliga al usuario a elegir su contraseña personal en el primer acceso.",
       },
       {
-        q: "¿Cómo calcula stoNcks los avisos de «Stock bajo» y «Agotado»?",
-        a: "Si el Stock disponible llega a 0 se marca como Agotado (rojo). Si es mayor a 0 pero menor o igual al Stock mínimo configurado en el producto, aparece como Stock bajo (ámbar).",
+        q: "¿Cómo se calculan las alertas de Stock bajo y Agotado?",
+        a: "Con 0 unidades se marca Agotado (rojo); si es mayor a 0 pero igual o menor al stock mínimo del producto, aparece como Stock bajo (ámbar).",
       },
       {
-        q: "¿Cómo puedo volver a ver la guía interactiva automática o guardar este manual?",
-        a: "Desde este mismo diálogo puedes pulsar «Tour completo» o «Tour de esta pantalla», y también usar «Imprimir / PDF» para guardar o entregar el manual completo.",
+        q: "¿Cómo repito la guía interactiva o guardo este manual?",
+        a: "Usa «Guía interactiva» en este manual para repetir el tour, o «Imprimir / PDF» arriba para guardarlo o imprimirlo completo.",
       },
       {
-        q: "¿Dónde se guardan los cambios de Personalizar UI y el progreso de la guía?",
-        a: "Las preferencias visuales se guardan por empresa y el estado de la guía se guarda por empresa y usuario en el almacenamiento local del navegador.",
+        q: "¿Dónde se guardan Personalizar UI y el progreso del tour?",
+        a: "Los ajustes visuales se guardan por empresa y el estado del recorrido por usuario en el almacenamiento local del navegador.",
       },
     ],
   },
@@ -470,39 +479,91 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
 
 export const AUTH_HELP_ITEMS: AuthHelpItem[] = [
   {
+    id: "acceso-colaborador",
+    pages: ["login", "cambiarClave"],
+    tabLabel: "Ingresar",
+    iconKey: "login",
+    title: "Inicia sesión en tu empresa",
+    subtitle: "Para cuentas activas o colaboradores creados por tu Administrador.",
+    steps: [
+      {
+        lead: "Usuario o correo",
+        detail: "Entra con tu alias (ej. agarcia.empresa) o tu correo registrado.",
+      },
+      {
+        lead: "Clave temporal",
+        detail: "Si tu cuenta es nueva, cambiarás la contraseña en el primer ingreso.",
+      },
+    ],
+    quickFacts: [
+      { label: "Formato", value: "alias.empresa" },
+      { label: "Altas de equipo", value: "Módulo Personal" },
+    ],
+  },
+  {
     id: "registro",
     pages: ["registro"],
-    badge: "Empresa nueva",
-    title: "1. Registra tu empresa y administrador",
-    description:
-      "Usa la pestaña «Registro» si estás creando un espacio nuevo para tu negocio o proyecto.",
-    bullets: [
-      "El sistema crea tu Empresa y te asigna automáticamente el rol Administrador.",
-      "Tu alias debe ser único y la contraseña requiere al menos 6 caracteres.",
+    tabLabel: "Registro",
+    iconKey: "building",
+    title: "Crea tu empresa en 2 pasos",
+    subtitle: "Usa la pestaña Registro si abres un espacio nuevo para tu negocio.",
+    steps: [
+      {
+        lead: "Paso 1 · Identidad",
+        detail: "Define tu nombre, empresa y usuario único con formato alias.empresa.",
+      },
+      {
+        lead: "Paso 2 · Acceso",
+        detail: "Ingresa tu correo y una contraseña de al menos 6 caracteres.",
+      },
+    ],
+    quickFacts: [
+      { label: "Usuario único", value: "alias.empresa" },
+      { label: "Contraseña", value: "Mín. 6 caracteres" },
     ],
   },
   {
     id: "verificar",
     pages: ["verificar"],
-    badge: "Activación",
-    title: "2. Confirma el código de 6 dígitos",
-    description:
-      "Al terminar el registro recibirás un código de verificación de 6 dígitos para activar la cuenta.",
-    bullets: [
-      "En entorno local/demo el código aparece visible en un aviso informativo superior.",
-      "Si el código expira o no llega, espera el contador y usa «Reenviar código» (cada 5 minutos).",
+    tabLabel: "Activar",
+    iconKey: "shield",
+    title: "Confirma el código de 6 dígitos",
+    subtitle: "Último paso tras registrarte para activar tu cuenta.",
+    steps: [
+      {
+        lead: "Captura el código",
+        detail: "Escribe o pega los 6 dígitos; en modo local aparece en el aviso superior.",
+      },
+      {
+        lead: "¿Expiró o no llegó?",
+        detail: "Espera el contador y pulsa «Reenviar código» para generar otro.",
+      },
+    ],
+    quickFacts: [
+      { label: "Código", value: "6 dígitos" },
+      { label: "Reenvío", value: "Cada 5 min" },
     ],
   },
   {
-    id: "acceso-colaborador",
-    pages: ["login", "cambiarClave"],
-    badge: "Ingreso y equipo",
-    title: "3. Inicia sesión o activa clave temporal",
-    description:
-      "Las cuentas de colaboradores las crea el Administrador dentro del módulo Personal.",
-    bullets: [
-      "Puedes entrar escribiendo tu alias o tu correo electrónico.",
-      "Si recibiste una clave temporal, al ingresar pasarás primero por la pantalla de cambio de contraseña obligatorio.",
+    id: "recuperar-clave",
+    pages: ["recuperarClave"],
+    tabLabel: "Recuperar",
+    iconKey: "key",
+    title: "Restablece tu contraseña",
+    subtitle: "Desde «¿Olvidaste tu contraseña?» en Iniciar sesión.",
+    steps: [
+      {
+        lead: "Solicita el código",
+        detail: "Escribe tu usuario o correo para recibir un código de 6 dígitos.",
+      },
+      {
+        lead: "Define tu nueva clave",
+        detail: "Ingresa el código y elige una contraseña nueva de al menos 6 caracteres.",
+      },
+    ],
+    quickFacts: [
+      { label: "Vigencia", value: "15 min" },
+      { label: "Reenvío", value: "Cada 60 s" },
     ],
   },
 ]

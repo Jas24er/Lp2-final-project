@@ -53,6 +53,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  composeFullAlias,
+  MAX_ALIAS_PREFIX,
+  MIN_ALIAS_SEGMENT,
+  resolveCompanySlug,
+  sanitizeAliasSegment,
+  suggestAliasPrefixFromName,
+} from "@/lib/alias"
 import { CustomizableSlot } from "@/lib/customization"
 import { useNavigation } from "@/lib/navigation"
 import type { PersonalItem, SsrPayload } from "@/lib/ssr"
@@ -122,18 +130,40 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
   const defaultRolId = data.roles[0]?.id ?? "2"
   const [createRolId, setCreateRolId] = useState(defaultRolId)
   const [createActividad, setCreateActividad] = useState("Activo")
+  const [createNombre, setCreateNombre] = useState("")
   const [createAlias, setCreateAlias] = useState("")
+  const [createAliasTouched, setCreateAliasTouched] = useState(false)
   const [createCorreo, setCreateCorreo] = useState("")
   const [createClave, setCreateClave] = useState("Stoncks2026!")
 
   const [editRolId, setEditRolId] = useState(defaultRolId)
   const [editActividad, setEditActividad] = useState("Activo")
 
+  const companySlug = useMemo(
+    () => resolveCompanySlug(data.usuario.alias, data.usuario.nombreEmpresa),
+    [data.usuario.alias, data.usuario.nombreEmpresa]
+  )
+
+  const cleanCreatePrefix = useMemo(
+    () => sanitizeAliasSegment(createAlias, MAX_ALIAS_PREFIX),
+    [createAlias]
+  )
+
+  const fullCreateAlias = useMemo(() => {
+    if (!cleanCreatePrefix) return ""
+    return companySlug
+      ? composeFullAlias(cleanCreatePrefix, companySlug)
+      : cleanCreatePrefix
+  }, [cleanCreatePrefix, companySlug])
+
+  const createAliasTooShort =
+    cleanCreatePrefix.length > 0 && cleanCreatePrefix.length < MIN_ALIAS_SEGMENT
+
   const aliasDuplicate = useMemo(() => {
-    const clean = createAlias.trim().toLowerCase()
+    const clean = fullCreateAlias.trim().toLowerCase()
     if (!clean) return false
     return data.personal.some((u) => u.alias.toLowerCase() === clean)
-  }, [createAlias, data.personal])
+  }, [fullCreateAlias, data.personal])
 
   const correoDuplicate = useMemo(() => {
     const clean = createCorreo.trim().toLowerCase()
@@ -205,7 +235,9 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
   const openCreateModal = () => {
     setCreateRolId(defaultRolId)
     setCreateActividad("Activo")
+    setCreateNombre("")
     setCreateAlias("")
+    setCreateAliasTouched(false)
     setCreateCorreo("")
     setCreateClave("Stoncks2026!")
     createSubmit.resetPending()
@@ -680,6 +712,12 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
             method="post"
             onSubmit={(e) =>
               createSubmit.handleSubmit(e, () => {
+                if (cleanCreatePrefix.length < MIN_ALIAS_SEGMENT) {
+                  toast.error(
+                    `El alias debe tener al menos ${MIN_ALIAS_SEGMENT} letras o números.`
+                  )
+                  return false
+                }
                 if (aliasDuplicate) {
                   toast.error("Ese alias ya está asignado a otro colaborador.")
                   return false
@@ -701,6 +739,7 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
             <input type="hidden" name="vista" value={vista} />
             <input type="hidden" name="idRol" value={createRolId} />
             <input type="hidden" name="actividad" value={createActividad} />
+            <input type="hidden" name="alias" value={fullCreateAlias} />
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
@@ -709,30 +748,69 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                   id="per-nombre"
                   name="nombre"
                   required
+                  value={createNombre}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setCreateNombre(v)
+                    if (!createAliasTouched) {
+                      setCreateAlias(suggestAliasPrefixFromName(v))
+                    }
+                  }}
                   placeholder="Ej. Valeria Mendoza"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="per-alias">Alias</Label>
-                <Input
-                  id="per-alias"
-                  name="alias"
-                  required
-                  value={createAlias}
-                  onChange={(e) => setCreateAlias(e.target.value)}
-                  aria-invalid={aliasDuplicate}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  placeholder="vmendoza"
-                  className={cn("font-mono", aliasDuplicate && "border-rose-500")}
-                />
-                {aliasDuplicate && (
+                <div
+                  className={cn(
+                    "flex h-9 w-full min-w-0 items-center overflow-hidden rounded-xl border border-border bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-sm transition-[color,box-shadow,background-color,border-color] focus-within:border-ring focus-within:bg-white/85 focus-within:ring-[3px] focus-within:ring-ring/40 dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] dark:focus-within:bg-white/[0.1]",
+                    (aliasDuplicate || createAliasTooShort) &&
+                      "border-destructive focus-within:border-destructive focus-within:ring-destructive/20 dark:focus-within:ring-destructive/40"
+                  )}
+                >
+                  <input
+                    id="per-alias"
+                    type="text"
+                    required
+                    value={createAlias}
+                    onChange={(e) => {
+                      const cleaned = sanitizeAliasSegment(
+                        e.target.value,
+                        MAX_ALIAS_PREFIX
+                      )
+                      setCreateAlias(cleaned)
+                      setCreateAliasTouched(Boolean(cleaned))
+                    }}
+                    aria-invalid={aliasDuplicate || createAliasTooShort}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    placeholder="vmendoza"
+                    className="h-full min-w-0 flex-1 bg-transparent px-3 py-1 font-mono text-sm outline-none placeholder:text-muted-foreground"
+                  />
+                  {companySlug && (
+                    <span className="flex h-full shrink-0 items-center border-l border-border/70 bg-muted/60 px-2.5 font-mono text-xs text-muted-foreground select-none">
+                      .{companySlug}
+                    </span>
+                  )}
+                </div>
+                {aliasDuplicate ? (
                   <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
                     <AlertCircle className="size-3 shrink-0" />
-                    Este alias ya está en uso.
+                    Este usuario (@{fullCreateAlias}) ya está en uso.
                   </p>
-                )}
+                ) : createAliasTooShort ? (
+                  <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    Escribe al menos {MIN_ALIAS_SEGMENT} letras o números.
+                  </p>
+                ) : fullCreateAlias ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Iniciará sesión como{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      @{fullCreateAlias}
+                    </span>
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -860,6 +938,7 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
               </DialogHeader>
 
               <form
+                key={selected.id}
                 action={`${data.ctx}/personal`}
                 method="post"
                 onSubmit={(e) => editSubmit.handleSubmit(e)}
@@ -893,6 +972,13 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                       required
                       className="font-mono"
                     />
+                    {companySlug && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {selected.alias.includes(".")
+                          ? `Se conservará el sufijo organizacional .${companySlug}.`
+                          : `Si modificas el alias se aplicará el sufijo .${companySlug}.`}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">

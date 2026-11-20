@@ -16,6 +16,7 @@ import type { PageKey, SsrPayload } from "./lib/ssr"
 import {
   CambiarClavePage,
   LoginPage,
+  RecuperarClavePage,
   RegistroPage,
   VerificarPage,
 } from "./pages/AuthPages"
@@ -88,6 +89,8 @@ function renderAuthPage(data: SsrPayload) {
       return <RegistroPage data={data} />
     case "verificar":
       return <VerificarPage data={data} />
+    case "recuperarClave":
+      return <RecuperarClavePage data={data} />
     case "cambiarClave":
       return <CambiarClavePage data={data} />
     default:

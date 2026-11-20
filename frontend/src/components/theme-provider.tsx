@@ -1,13 +1,10 @@
 import * as React from "react"
 import { flushSync } from "react-dom"
 
+import { cn } from "@/lib/utils"
+
 export type Theme = "dark" | "light" | "system"
 export type ResolvedTheme = "dark" | "light"
-
-type ThemeOrigin =
-  | { clientX: number; clientY: number }
-  | React.MouseEvent
-  | undefined
 
 type ThemeProviderProps = {
   children: React.ReactNode
@@ -19,8 +16,8 @@ type ThemeProviderProps = {
 type ThemeProviderState = {
   theme: Theme
   resolvedTheme: ResolvedTheme
-  setTheme: (theme: Theme, origin?: ThemeOrigin) => void
-  toggleTheme: (origin?: ThemeOrigin) => void
+  setTheme: (theme: Theme) => void
+  toggleTheme: () => void
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
@@ -69,6 +66,97 @@ function isEditableTarget(target: EventTarget | null) {
   )
 }
 
+export function ThemeToggleIcon({
+  theme,
+  className,
+  sunClassName,
+  moonClassName,
+}: {
+  theme: ResolvedTheme
+  className?: string
+  sunClassName?: string
+  moonClassName?: string
+}) {
+  const isDark = theme === "dark"
+  const rawId = React.useId()
+  const maskId = `theme-eclipse-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={cn(
+        "shrink-0 transition-[color] duration-200 ease-[var(--ease-out)]",
+        isDark
+          ? cn("text-amber-400", sunClassName)
+          : cn("text-current", moonClassName),
+        className
+      )}
+    >
+      <mask
+        id={maskId}
+        maskUnits="userSpaceOnUse"
+        x="0"
+        y="0"
+        width="24"
+        height="24"
+      >
+        <rect x="0" y="0" width="24" height="24" fill="white" />
+        <circle
+          cx="12"
+          cy="12"
+          r="7.6"
+          fill="black"
+          className="transition-transform duration-[260ms] ease-[var(--ease-out)] motion-reduce:transition-none"
+          style={{
+            transform: isDark
+              ? "translate(12px, -11px)"
+              : "translate(3.2px, -2.8px)",
+          }}
+        />
+      </mask>
+      <g
+        className="transition-transform duration-[260ms] ease-[var(--ease-out)] motion-reduce:transition-none"
+        style={{
+          transformOrigin: "12px 12px",
+          transform: isDark ? "scale(0.56)" : "scale(1)",
+        }}
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="8.2"
+          fill="currentColor"
+          mask={`url(#${maskId})`}
+        />
+      </g>
+      <g
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        className="transition-[transform,opacity] duration-[260ms] ease-[var(--ease-out)] motion-reduce:transition-none"
+        style={{
+          transformOrigin: "12px 12px",
+          opacity: isDark ? 1 : 0,
+          transform: isDark
+            ? "scale(1) rotate(0deg)"
+            : "scale(0.55) rotate(-45deg)",
+        }}
+      >
+        <line x1="12" y1="1.8" x2="12" y2="3.8" />
+        <line x1="12" y1="20.2" x2="12" y2="22.2" />
+        <line x1="1.8" y1="12" x2="3.8" y2="12" />
+        <line x1="20.2" y1="12" x2="22.2" y2="12" />
+        <line x1="4.79" y1="4.79" x2="6.2" y2="6.2" />
+        <line x1="17.8" y1="17.8" x2="19.21" y2="19.21" />
+        <line x1="17.8" y1="6.2" x2="19.21" y2="4.79" />
+        <line x1="4.79" y1="19.21" x2="6.2" y2="17.8" />
+      </g>
+    </svg>
+  )
+}
+
 export function ThemeProvider({
   children,
   defaultTheme = "light",
@@ -91,6 +179,20 @@ export function ThemeProvider({
 
   const resolvedTheme: ResolvedTheme =
     theme === "system" ? systemTheme : theme
+
+  const activeTransitionRef = React.useRef<{
+    skipTransition?: () => void
+  } | null>(null)
+  const transitionIdRef = React.useRef(0)
+  const fallbackTimerRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current)
+      }
+    }
+  }, [])
 
   const applyThemeDom = React.useCallback(
     (nextResolved: ResolvedTheme, skipTransitionLock = false) => {
@@ -127,7 +229,7 @@ export function ThemeProvider({
   )
 
   const runWithViewTransition = React.useCallback(
-    (nextTheme: Theme, nextResolved: ResolvedTheme, origin?: ThemeOrigin) => {
+    (nextTheme: Theme, nextResolved: ResolvedTheme) => {
       try {
         localStorage.setItem(storageKey, nextTheme)
       } catch {
@@ -138,6 +240,7 @@ export function ThemeProvider({
         startViewTransition?: (cb: () => void) => {
           ready: Promise<void>
           finished: Promise<void>
+          skipTransition?: () => void
         }
       }
 
@@ -145,66 +248,81 @@ export function ThemeProvider({
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-      if (!doc.startViewTransition || reduced) {
+      const myId = ++transitionIdRef.current
+      if (activeTransitionRef.current?.skipTransition) {
+        try {
+          activeTransitionRef.current.skipTransition()
+        } catch {
+          // ignore
+        }
+        activeTransitionRef.current = null
+      }
+
+      const root = document.documentElement
+
+      if (!doc.startViewTransition) {
+        if (!reduced) {
+          if (fallbackTimerRef.current !== null) {
+            window.clearTimeout(fallbackTimerRef.current)
+          }
+          root.dataset.themeFallback = "true"
+          fallbackTimerRef.current = window.setTimeout(() => {
+            delete root.dataset.themeFallback
+            fallbackTimerRef.current = null
+          }, 220)
+        }
+        applyThemeDom(nextResolved, true)
         setThemeState(nextTheme)
         return
       }
 
-      const hasCoords =
-        origin &&
-        typeof origin.clientX === "number" &&
-        typeof origin.clientY === "number" &&
-        (origin.clientX !== 0 || origin.clientY !== 0)
-      const x = hasCoords ? origin.clientX : window.innerWidth / 2
-      const y = hasCoords ? origin.clientY : window.innerHeight / 2
-      const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y)
-      )
-
-      const root = document.documentElement
-      root.dataset.themeTransition = "true"
+      root.dataset.themeTransition = reduced ? "reduced" : "fade"
 
       const vt = doc.startViewTransition(() => {
+        applyThemeDom(nextResolved, true)
         flushSync(() => {
           setThemeState(nextTheme)
         })
-        applyThemeDom(nextResolved, true)
       })
+      activeTransitionRef.current = vt
 
       vt.ready
         .then(() => {
+          if (transitionIdRef.current !== myId) return
           root.animate(
+            { opacity: [0, 1] },
             {
-              clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${endRadius}px at ${x}px ${y}px)`,
-              ],
-            },
-            {
-              duration: 360,
-              easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+              duration: reduced ? 120 : 200,
+              easing: reduced ? "ease" : "cubic-bezier(0.23, 1, 0.32, 1)",
+              fill: "both",
               pseudoElement: "::view-transition-new(root)",
             }
           )
         })
         .catch(() => {
-          // ignore if skipped
+          // ignore if skipped or tab hidden
         })
 
-      vt.finished.finally(() => {
-        delete root.dataset.themeTransition
-      })
+      vt.finished
+        .catch(() => {
+          // ignore AbortError when interrupted by a rapid subsequent toggle
+        })
+        .finally(() => {
+          if (transitionIdRef.current === myId) {
+            delete root.dataset.themeTransition
+            activeTransitionRef.current = null
+          }
+        })
     },
     [applyThemeDom, storageKey]
   )
 
   const setTheme = React.useCallback(
-    (nextTheme: Theme, origin?: ThemeOrigin) => {
+    (nextTheme: Theme) => {
       const nextResolved: ResolvedTheme =
         nextTheme === "system" ? getSystemTheme() : nextTheme
-      if (nextResolved !== resolvedTheme && origin !== undefined) {
-        runWithViewTransition(nextTheme, nextResolved, origin)
+      if (nextResolved !== resolvedTheme) {
+        runWithViewTransition(nextTheme, nextResolved)
         return
       }
       try {
@@ -217,13 +335,10 @@ export function ThemeProvider({
     [resolvedTheme, runWithViewTransition, storageKey]
   )
 
-  const toggleTheme = React.useCallback(
-    (origin?: ThemeOrigin) => {
-      const next: Theme = resolvedTheme === "dark" ? "light" : "dark"
-      runWithViewTransition(next, next, origin)
-    },
-    [resolvedTheme, runWithViewTransition]
-  )
+  const toggleTheme = React.useCallback(() => {
+    const next: Theme = resolvedTheme === "dark" ? "light" : "dark"
+    runWithViewTransition(next, next)
+  }, [resolvedTheme, runWithViewTransition])
 
   React.useEffect(() => {
     applyThemeDom(resolvedTheme)
