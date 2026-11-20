@@ -1,6 +1,12 @@
 ﻿name: Deploy Database to Azure SQL
 
 on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'database/**'
+      - '.github/workflows/deploy-db.yml'
   workflow_dispatch:
 
 jobs:

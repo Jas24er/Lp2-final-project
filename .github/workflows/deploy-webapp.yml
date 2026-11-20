@@ -1,6 +1,14 @@
 ﻿name: Deploy stoNcksWeb to Azure App Service
 
 on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'pom.xml'
+      - '.github/workflows/deploy-webapp.yml'
   workflow_dispatch:
 
 jobs:
