@@ -436,7 +436,7 @@ export function OnboardingTour() {
               ¡Bienvenido a stoNcks, {firstName}!
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Preparamos una guía interactiva rápida para que domines el inventario, el kardex de movimientos y las herramientas de tu cuenta desde el primer día.
+              Te mostramos en un minuto dónde está cada herramienta para que controles tu inventario, movimientos y reportes desde el primer día.
             </p>
 
             <div className="mt-5 space-y-2.5 rounded-2xl border border-border/70 bg-white/40 p-4 text-xs dark:bg-white/[0.04]">
@@ -464,7 +464,7 @@ export function OnboardingTour() {
                   <p className="text-muted-foreground">
                     {isAdmin
                       ? "Incluye gestión de equipo y personalización visual de empresa."
-                      : "Enfocado en operación diaria de catálogo, kardex y consultas."}
+                      : "Enfocado en el manejo diario de productos, movimientos y consultas."}
                   </p>
                 </div>
               </div>

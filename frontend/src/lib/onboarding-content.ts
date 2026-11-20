@@ -138,10 +138,10 @@ export const TOUR_STEPS: TourStepDef[] = [
     page: "movimientos",
     moduleLabel: "Movimientos",
     targets: ['[data-tour="mov-actions"]'],
-    title: "Kardex operativo y carga masiva",
+    title: "Registro de movimientos y carga masiva",
     description:
-      "Registra Entradas, Salidas, Transferencias entre bodegas y Ajustes. Usa «Carga masiva» para procesar varios artículos en lote FIFO o «Escáner» para lectores de barras.",
-    tip: "Cada movimiento valida existencias y conserva saldo anterior y resultante para auditoría.",
+      "Registra entradas, salidas, traslados entre bodegas y ajustes. Usa «Carga masiva» para mover varios productos a la vez o «Escáner» si usas lector de código de barras.",
+    tip: "Cada movimiento actualiza el stock al momento y guarda cuántas unidades había antes y después.",
     placement: "bottom",
   },
   {
@@ -152,8 +152,8 @@ export const TOUR_STEPS: TourStepDef[] = [
     targets: ['[data-tour="mov-kpis"]', '[data-tour="mov-filters"]'],
     title: "Filtros rápidos, comprobante y anulación",
     description:
-      "Haz clic en cualquier tarjeta KPI para filtrar por tipo de operación, o combina bodega y fecha abajo. Al abrir un registro puedes imprimir su comprobante o anularlo mediante contra-asiento.",
-    tip: "Por integridad de auditoría, los movimientos nunca se borran: la anulación genera un contra-asiento.",
+      "Haz clic en cualquier tarjeta superior para filtrar por tipo, o combina bodega y fecha abajo. Al abrir un movimiento puedes imprimir su comprobante o anularlo si hubo un error.",
+    tip: "Los movimientos no se borran del historial: al anular uno, el stock vuelve a su estado anterior automáticamente.",
     placement: "bottom",
   },
   {
@@ -214,7 +214,7 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
     shortTitle: "Primeros pasos",
     iconKey: "rocket",
     summary:
-      "stoNcks centraliza el control de inventarios multiempresa con trazabilidad tipo Kardex FIFO, alertas de stock mínimo y gestión de personal por roles. Sigue este orden sugerido al estrenar tu empresa:",
+      "stoNcks te ayuda a llevar el control de tu inventario, recibir avisos cuando falta mercancía y organizar a tu equipo. Te recomendamos empezar en este orden:",
     steps: [
       {
         title: "1. Configura Unidades de Medida y Categorías",
@@ -227,9 +227,9 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
           "Pulsa «Agregar producto», define un código SKU único, precio, stock inicial, stock mínimo de alerta y opcionalmente una imagen.",
       },
       {
-        title: "3. Opera el Kardex en Movimientos",
+        title: "3. Registra entradas y salidas en Movimientos",
         detail:
-          "Cada ingreso de mercancía, venta/despacho, transferencia entre bodegas o ajuste se registra como asiento en Movimientos (individual o Carga masiva).",
+          "Cada compra, venta, traslado entre bodegas o ajuste se anota en Movimientos, uno por uno o varios juntos con «Carga masiva».",
       },
       {
         title: "4. Monitorea alertas en Inicio",
@@ -305,7 +305,7 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
     modulePage: "productos",
     iconKey: "package",
     summary:
-      "Módulo maestro del catálogo. Permite gestionar SKUs, configurar umbrales de stock mínimo, administrar familias de categorías y definir equivalencias de unidades de medida.",
+      "Aquí administras todos tus productos, sus precios, el mínimo permitido antes de recibir alerta, sus categorías y unidades de medida.",
     steps: [
       {
         title: "Crear o editar un producto",
@@ -343,49 +343,49 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
   },
   {
     id: "movimientos",
-    title: "Movimientos (Kardex FIFO y Carga Masiva)",
+    title: "Movimientos de Inventario",
     shortTitle: "Movimientos",
     modulePage: "movimientos",
     iconKey: "arrows",
     summary:
-      "Libro mayor auditable de inventario. Cada operación actualiza el stock disponible de forma atómica y guarda saldo anterior, saldo resultante, bodegas, motivo, lote y autor.",
+      "Historial completo de entradas y salidas. Cada movimiento actualiza el stock al instante y guarda cuántas unidades había antes y después, las bodegas, el motivo y quién lo registró.",
     highlights: [
       {
         label: "Entrada",
         description:
-          "Incrementa el stock en una bodega destino (compras, recepciones, inventario inicial).",
+          "Suma unidades en una bodega (compras, recepciones o inventario inicial).",
       },
       {
         label: "Salida",
         description:
-          "Descuenta existencias de una bodega origen (ventas, entregas internas, consumos).",
+          "Descuenta unidades de una bodega (ventas, entregas internas o consumo).",
       },
       {
         label: "Transferencia",
         description:
-          "Registra traslado entre bodega de origen y bodega destino con referencia trazable.",
+          "Registra el traslado de mercancía entre una bodega de origen y una de destino.",
       },
       {
         label: "Ajuste",
         description:
-          "Regulariza diferencias encontradas durante conteos cíclicos o auditorías físicas.",
+          "Corrige diferencias encontradas durante conteos o revisiones físicas.",
       },
     ],
     steps: [
       {
         title: "Registrar movimiento unitario o con lector",
         detail:
-          "Pulsa «Nuevo movimiento», elige tipo, producto, bodegas, cantidad y motivo (opcionalmente lote y foto evidencia). El botón «Escáner» enfoca el buscador para pistolas de código de barras.",
+          "Pulsa «Nuevo movimiento», elige tipo, producto, bodegas, cantidad y motivo (opcionalmente lote y foto). El botón «Escáner» enfoca el buscador para pistolas de código de barras.",
       },
       {
-        title: "Carga masiva en lote FIFO",
+        title: "Carga masiva de varios productos",
         detail:
-          "Abre «Carga masiva» para agregar múltiples filas de productos y procesarlas en orden FIFO en un solo envío.",
+          "Abre «Carga masiva» para agregar varias filas de productos y registrarlas todas juntas en un solo envío.",
       },
       {
-        title: "Comprobante imprimible y anulación por contra-asiento",
+        title: "Comprobante imprimible y anulación",
         detail:
-          "Haz clic en cualquier movimiento para abrir su comprobante, imprimirlo o anularlo manteniendo presionado. Anular genera un contra-asiento que revierte el saldo sin borrar el historial.",
+          "Haz clic en cualquier movimiento para abrir su comprobante, imprimirlo o anularlo manteniendo presionado. Al anularlo, el stock vuelve a su estado anterior sin borrar el registro del historial.",
       },
     ],
   },
@@ -446,7 +446,7 @@ export const MANUAL_SECTIONS: ManualSectionDef[] = [
     faqs: [
       {
         q: "¿Por qué al anular un movimiento sigue apareciendo en el listado?",
-        a: "stoNcks implementa trazabilidad contable de inventario: en lugar de eliminar registros históricos, marca el movimiento como ANULADO y registra un contra-asiento que restaura las unidades en bodega.",
+        a: "Para conservar el historial completo de lo que ocurrió en bodega: en lugar de borrarlo, el movimiento queda marcado como ANULADO y el sistema devuelve o descuenta las unidades automáticamente.",
       },
       {
         q: "¿Por qué una cuenta nueva pide cambiar la contraseña apenas entra?",

@@ -1138,7 +1138,7 @@ export function HomePage({ data }: { data: SsrPayload }) {
                       href={`${data.ctx}/movimientos`}
                       className="shrink-0 font-medium text-foreground hover:underline"
                     >
-                      Ir a Kardex →
+                      Ir a Movimientos →
                     </a>
                   </div>
                 )}

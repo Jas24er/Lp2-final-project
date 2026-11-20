@@ -27,12 +27,12 @@ export const UI_SLOTS_CATALOG: UiSlotMeta[] = [
   // Navegación
   { id: "nav-home", label: "Módulo Inicio", category: "Navegación", description: "Acceso al panel de métricas" },
   { id: "nav-productos", label: "Módulo Productos", category: "Navegación", description: "Acceso al catálogo e inventario" },
-  { id: "nav-movimientos", label: "Módulo Movimientos", category: "Navegación", description: "Acceso al kardex de movimientos" },
+  { id: "nav-movimientos", label: "Módulo Movimientos", category: "Navegación", description: "Acceso al historial de movimientos" },
   { id: "nav-personal", label: "Módulo Personal", category: "Navegación", description: "Acceso a directorio y roles" },
   { id: "nav-theme-toggle", label: "Selector Claro / Oscuro", category: "Navegación", description: "Botón para cambiar tema visual" },
 
   // Inicio
-  { id: "home-btn-movimientos", label: "Botón Movimientos", category: "Inicio", description: "Acceso rápido al kardex en cabecera" },
+  { id: "home-btn-movimientos", label: "Botón Movimientos", category: "Inicio", description: "Acceso rápido a movimientos en cabecera" },
   { id: "home-btn-productos", label: "Botón Ver inventario", category: "Inicio", description: "Acceso rápido a productos en cabecera" },
   { id: "home-kpi-strip", label: "Banda de KPIs", category: "Inicio", description: "Tarjetas numéricas superiores" },
   { id: "home-card-distribucion", label: "Gráfica Distribución", category: "Inicio", description: "Gráfica de dona por categoría" },
@@ -51,13 +51,13 @@ export const UI_SLOTS_CATALOG: UiSlotMeta[] = [
 
   // Movimientos
   { id: "mov-btn-escaner", label: "Botón Escáner", category: "Movimientos", description: "Foco rápido para lector de barras" },
-  { id: "mov-btn-exportar", label: "Botón Exportar CSV", category: "Movimientos", description: "Exportación de kardex" },
-  { id: "mov-btn-masiva", label: "Botón Carga masiva", category: "Movimientos", description: "Lote FIFO múltiple" },
+  { id: "mov-btn-exportar", label: "Botón Exportar CSV", category: "Movimientos", description: "Exportación de movimientos" },
+  { id: "mov-btn-masiva", label: "Botón Carga masiva", category: "Movimientos", description: "Registro de varios productos a la vez" },
   { id: "mov-btn-nuevo", label: "Botón Nuevo movimiento", category: "Movimientos", description: "Registro unitario de movimiento" },
-  { id: "mov-kpi-strip", label: "Tarjetas KPI Kardex", category: "Movimientos", description: "Entradas, Salidas, Transferencias y Ajustes" },
-  { id: "mov-view-toggle", label: "Selector Tabla / Tarjetas", category: "Movimientos", description: "Cambio de vista de kardex" },
+  { id: "mov-kpi-strip", label: "Resumen de movimientos", category: "Movimientos", description: "Entradas, Salidas, Transferencias y Ajustes" },
+  { id: "mov-view-toggle", label: "Selector Tabla / Tarjetas", category: "Movimientos", description: "Cambio de vista de movimientos" },
   { id: "mov-btn-imprimir", label: "Botón Imprimir", category: "Movimientos", description: "Impresión de comprobante" },
-  { id: "mov-btn-anular", label: "Botón Anular asiento", category: "Movimientos", description: "Reversión por contra-asiento" },
+  { id: "mov-btn-anular", label: "Botón Anular movimiento", category: "Movimientos", description: "Anular y devolver stock" },
 
   // Personal
   { id: "per-btn-agregar", label: "Botón Agregar colaborador", category: "Personal", description: "Alta de nuevos usuarios" },

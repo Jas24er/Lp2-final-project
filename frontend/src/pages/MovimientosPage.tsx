@@ -400,10 +400,10 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")
     a.href = url
-    a.download = "stoncks-kardex.csv"
+    a.download = "stoncks-movimientos.csv"
     a.click()
     URL.revokeObjectURL(url)
-    toast.success(`Kardex exportado (${visibleMovements.length} registros).`)
+    toast.success(`Historial exportado (${visibleMovements.length} registros).`)
   }
 
   const addMasivaRow = () => {
@@ -440,7 +440,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
     <AppShell
       data={data}
       title="Movimientos de Inventario"
-      subtitle="Kardex auditable de entradas, salidas, transferencias entre bodegas y ajustes."
+      subtitle="Registro de entradas, salidas, traslados entre bodegas y ajustes de stock."
       actions={
         <div data-tour="mov-actions" className="flex flex-wrap items-center gap-2">
           <CustomizableSlot id="mov-btn-escaner" label="Botón Escáner">
@@ -508,7 +508,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
         {/* KPI Strip (también actúa como filtro rápido) */}
         <CustomizableSlot
           id="mov-kpi-strip"
-          label="Tarjetas KPI Kardex"
+          label="Resumen de movimientos"
           block
         >
           <div data-tour="mov-kpis" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -703,7 +703,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
               <p className="mt-1 max-w-sm text-xs text-muted-foreground">
                 {quickTipo !== "__ALL__"
                   ? `No hay registros de tipo "${quickTipo}" en la consulta actual.`
-                  : "Registra una entrada, salida o transferencia entre bodegas para generar el kardex."}
+                  : "Registra una entrada, salida o traslado entre bodegas para empezar a ver tu historial."}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {quickTipo !== "__ALL__" && (
@@ -951,7 +951,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
           <DialogHeader>
             <DialogTitle>Registrar movimiento</DialogTitle>
             <DialogDescription>
-              Actualiza el stock en línea y genera un folio trazable en el kardex.
+              Actualiza las existencias al instante y guarda el comprobante en tu historial.
             </DialogDescription>
           </DialogHeader>
 
@@ -1185,7 +1185,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
         </DialogContent>
       </Dialog>
 
-      {/* Modal: Carga Masiva FIFO */}
+      {/* Modal: Carga Masiva */}
       <Dialog
         open={modalMasiva}
         onOpenChange={(open) => {
@@ -1195,9 +1195,9 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[700px]">
           <DialogHeader>
-            <DialogTitle>Carga masiva de lote FIFO</DialogTitle>
+            <DialogTitle>Carga masiva de movimientos</DialogTitle>
             <DialogDescription>
-              Procesa múltiples SKUs en una sola operación compartiendo bodega y motivo.
+              Registra varios productos a la vez compartiendo bodega y motivo.
             </DialogDescription>
           </DialogHeader>
 
@@ -1222,7 +1222,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="masiva-bodega">Bodega del lote</Label>
+                <Label htmlFor="masiva-bodega">Bodega</Label>
                 <Input
                   id="masiva-bodega"
                   name="masivaBodega"
@@ -1245,7 +1245,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
             <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground">
-                  Líneas del lote ({masivaRows.length})
+                  Productos a registrar ({masivaRows.length})
                 </span>
                 <Button
                   type="button"
@@ -1382,7 +1382,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
               {masivaAnalysis.hasInsufficient && (
                 <p className="flex items-center gap-1.5 pt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
                   <AlertCircle className="size-3.5 shrink-0" />
-                  Una o más salidas exceden el stock disponible en esa línea del lote.
+                  Una o más salidas superan el stock disponible.
                 </p>
               )}
             </div>
@@ -1451,7 +1451,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                     </p>
                   </div>
                   <div className="rounded-lg border border-border p-3">
-                    <p className="text-muted-foreground">Traza de saldo</p>
+                    <p className="text-muted-foreground">Cambio en stock</p>
                     <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
                       {selected.saldoAnterior} → {selected.saldoResultante}
                     </p>
@@ -1524,7 +1524,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                         <HoldConfirmButton
                           key={selected.id}
                           formId="form-anular-movimiento"
-                          label="Anular contra-asiento"
+                          label="Anular movimiento"
                           icon={<Ban className="size-4" />}
                           hintLabel="Mantén presionado 1.4s para revertir stock"
                         />

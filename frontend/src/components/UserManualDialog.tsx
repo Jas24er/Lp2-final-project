@@ -439,7 +439,7 @@ export function UserManualDialog() {
                     Sin resultados para "{trimmedQuery}"
                   </p>
                   <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                    Prueba buscar términos como «SKU», «FIFO», «contra-asiento», «clave» o «atajos».
+                    Prueba buscar términos como «producto», «anular», «bodega», «clave» o «atajos».
                   </p>
                   <Button
                     type="button"

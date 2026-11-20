@@ -1029,7 +1029,7 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
           <DialogHeader>
             <DialogTitle>Agregar producto</DialogTitle>
             <DialogDescription>
-              Registra un artículo con su código SKU, categoría y umbral mínimo.
+              Registra un producto con su código, categoría y stock mínimo.
             </DialogDescription>
           </DialogHeader>
 
@@ -1291,7 +1291,7 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                 </div>
                 <DialogTitle className="mt-1">{selected.nombre}</DialogTitle>
                 <DialogDescription>
-                  Edita los metadatos del SKU o su fotografía. Los ajustes de cantidad se realizan desde Movimientos.
+                  Edita los datos del producto o su fotografía. Para cambiar la cantidad en bodega, registra un movimiento.
                 </DialogDescription>
               </DialogHeader>
 
