@@ -21,6 +21,12 @@ public class PersonalServlet extends HttpServlet {
         HttpSession sesion = request.getSession(false);
         Usuario usuario = (Usuario) sesion.getAttribute("usuario");
 
+        if (!"Administrador".equalsIgnoreCase(usuario.getNombreRol())) {
+            sesion.setAttribute("flashError", "Solo el Administrador puede acceder al módulo de Personal.");
+            response.sendRedirect(request.getContextPath() + "/inicio");
+            return;
+        }
+
         String buscar = request.getParameter("buscar");
         String vista = request.getParameter("vista");
         if (!"tabla".equals(vista)) {
@@ -48,7 +54,7 @@ public class PersonalServlet extends HttpServlet {
 
         if (!"Administrador".equalsIgnoreCase(usuarioActual.getNombreRol())) {
             sesion.setAttribute("flashError", "Solo el Administrador puede gestionar el personal.");
-            response.sendRedirect(request.getContextPath() + "/personal" + sufijoVista);
+            response.sendRedirect(request.getContextPath() + "/inicio");
             return;
         }
 

@@ -877,14 +877,14 @@
 }
 
 @media print {
-    body * {
+    body:not([data-print-target]) * {
         visibility: hidden;
     }
-    #areaComprobante,
-    #areaComprobante * {
+    body:not([data-print-target]) #areaComprobante,
+    body:not([data-print-target]) #areaComprobante * {
         visibility: visible;
     }
-    #areaComprobante {
+    body:not([data-print-target]) #areaComprobante {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
@@ -896,7 +896,37 @@
         background: #ffffff !important;
         color: #09090b !important;
     }
-    #areaComprobante .no-print {
+    body:not([data-print-target]) #areaComprobante .no-print {
         display: none !important;
+    }
+
+    body[data-print-target="manual"],
+    body[data-print-target="reporte"] {
+        background: #ffffff !important;
+        color: #09090b !important;
+    }
+    body[data-print-target="manual"] > *:not(#areaManualUso),
+    body[data-print-target="reporte"] > *:not(#areaReporteHome) {
+        display: none !important;
+    }
+    body[data-print-target="manual"] #areaManualUso,
+    body[data-print-target="reporte"] #areaReporteHome {
+        display: block !important;
+        visibility: visible !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        background: #ffffff !important;
+        color: #09090b !important;
+        padding: 0 !important;
+    }
+    body[data-print-target="manual"] #areaManualUso *,
+    body[data-print-target="reporte"] #areaReporteHome * {
+        visibility: visible !important;
+    }
+    body[data-print-target="manual"] .manual-print-section,
+    body[data-print-target="reporte"] .report-print-section {
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 }

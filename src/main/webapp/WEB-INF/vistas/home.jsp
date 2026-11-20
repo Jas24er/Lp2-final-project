@@ -23,6 +23,8 @@
      data-user-empresa="<c:out value='${sessionScope.usuario.nombreEmpresa}'/>"
      data-user-alias="<c:out value='${sessionScope.usuario.alias}'/>"
      data-error="<c:out value='${error}'/>"
+     data-flash-success="<c:out value='${sessionScope.flashSuccess}'/>"
+     data-flash-error="<c:out value='${sessionScope.flashError}'/>"
      data-periodo="<c:out value='${periodo}'/>"
      data-cat-filtro="<c:out value='${idCategoriaFiltro}'/>"
      data-stock-total="${resumenStock.stockTotal != null ? resumenStock.stockTotal : 0}"
@@ -40,6 +42,8 @@
               data-actividad="<c:out value='${emp.actividad}'/>"></span>
     </c:forEach>
 </div>
+<c:remove var="flashSuccess" scope="session"/>
+<c:remove var="flashError" scope="session"/>
 <script id="stoncks-pastel-json" type="application/json">${not empty pastelJson ? pastelJson : '[]'}</script>
 <script id="stoncks-tendencia-json" type="application/json">${not empty tendenciaJson ? tendenciaJson : '[]'}</script>
 <div id="root"></div>

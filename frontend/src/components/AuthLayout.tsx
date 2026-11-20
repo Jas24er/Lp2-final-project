@@ -11,8 +11,9 @@ import {
 } from "react"
 import gsap from "gsap"
 import { AnimatePresence, motion } from "motion/react"
-import { Moon, Sun } from "lucide-react"
+import { CircleHelp, Moon, Sun } from "lucide-react"
 
+import { AuthHelpDialog } from "@/components/AuthHelpDialog"
 import { StoncksLogo } from "@/components/StoncksLogo"
 import { useTheme } from "@/components/theme-provider"
 import { LiquidNavbar, NimbusIcons } from "@/components/ui/liquid-navbar"
@@ -102,6 +103,7 @@ function AuthShellFrame({
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const { resolvedTheme, toggleTheme } = useTheme()
+  const [helpOpen, setHelpOpen] = useState(false)
 
   useEffect(() => {
     const context = gsap.context(() => {
@@ -147,25 +149,44 @@ function AuthShellFrame({
       >
         <motion.div layout="position" className="mb-7 flex items-center justify-between gap-3">
           <StoncksLogo ctx={ctx} size="md" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={
-              resolvedTheme === "dark"
-                ? "Cambiar a modo claro"
-                : "Cambiar a modo oscuro"
-            }
-            title="Cambiar tema (tecla D)"
-            className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
-          >
-            {resolvedTheme === "dark" ? (
-              <Sun className="size-3.5 text-amber-400" />
-            ) : (
-              <Moon className="size-3.5" />
-            )}
-            <span>{resolvedTheme === "dark" ? "Claro" : "Oscuro"}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              aria-label="¿Cómo empezar en stoNcks?"
+              title="Guía rápida de inicio y acceso"
+              className="liquid-glass-pill inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            >
+              <CircleHelp className="size-3.5" />
+              <span className="hidden sm:inline">¿Cómo empezar?</span>
+              <span className="sm:hidden">Ayuda</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                resolvedTheme === "dark"
+                  ? "Cambiar a modo claro"
+                  : "Cambiar a modo oscuro"
+              }
+              title="Cambiar tema (tecla D)"
+              className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun className="size-3.5 text-amber-400" />
+              ) : (
+                <Moon className="size-3.5" />
+              )}
+              <span>{resolvedTheme === "dark" ? "Claro" : "Oscuro"}</span>
+            </button>
+          </div>
         </motion.div>
+
+        <AuthHelpDialog
+          open={helpOpen}
+          onOpenChange={setHelpOpen}
+          activePage={activePage}
+        />
 
         <motion.div layout="position" className="mb-6">
           <h1 className="text-[26px] font-bold tracking-[-0.02em] text-foreground">

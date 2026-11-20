@@ -264,14 +264,17 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
     },
   ]
 
+  const rolParam = new URLSearchParams(window.location.search).get("rol")
+  const isEmpleadoPreview = rolParam?.trim().toLowerCase() === "empleado"
+
   return {
     page,
     ctx: "",
     usuario: {
-      nombreCompleto: "Elena Ríos Mendoza",
-      nombreRol: "Administrador",
+      nombreCompleto: isEmpleadoPreview ? "Carlos Vega Soto" : "Elena Ríos Mendoza",
+      nombreRol: isEmpleadoPreview ? "Empleado" : "Administrador",
       nombreEmpresa: "Norte Logística S.A.",
-      alias: "erios",
+      alias: isEmpleadoPreview ? "cvega" : "erios",
     },
     error: "",
     exito: "",
@@ -303,12 +306,14 @@ function buildPreviewPayload(pageParam: string | null): SsrPayload | null {
       { fecha: "Vie", entradas: 31, salidas: 24 },
       { fecha: "Sáb", entradas: 16, salidas: 9 },
     ],
-    empleados: [
-      { nombre: "Elena Ríos Mendoza", rol: "Administrador", actividad: "Activo" },
-      { nombre: "Carlos Vega", rol: "Jefe de Bodega", actividad: "Activo" },
-      { nombre: "Lucía Paredes", rol: "Operador", actividad: "Activo" },
-      { nombre: "Mateo Navarro", rol: "Auditor", actividad: "Inactivo" },
-    ],
+    empleados: isEmpleadoPreview
+      ? []
+      : [
+          { nombre: "Elena Ríos Mendoza", rol: "Administrador", actividad: "Activo" },
+          { nombre: "Carlos Vega", rol: "Jefe de Bodega", actividad: "Activo" },
+          { nombre: "Lucía Paredes", rol: "Operador", actividad: "Activo" },
+          { nombre: "Mateo Navarro", rol: "Auditor", actividad: "Inactivo" },
+        ],
     vista: "",
     buscar: "",
     openModal: "",

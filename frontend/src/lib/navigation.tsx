@@ -214,6 +214,11 @@ export function NavigationProvider({ children }: { children: React.ReactNode }) 
         if (targetPage) {
           const prevPage = currentPageRef.current
           const previewUrl = new URL(window.location.origin + window.location.pathname)
+          const currentParams = new URLSearchParams(window.location.search)
+          const currentRol = currentParams.get("rol")
+          if (currentRol) {
+            previewUrl.searchParams.set("rol", currentRol)
+          }
           url.searchParams.forEach((v, k) => {
             if (k !== "page") previewUrl.searchParams.set(k, v)
           })

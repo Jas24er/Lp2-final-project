@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import gsap from "gsap"
 import { LayoutGroup, motion } from "motion/react"
 import {
+  AlertCircle,
   Copy,
   Mail,
   Plus,
@@ -20,6 +21,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  SortableHead,
+  TablePagination,
+  type SortDir,
+} from "@/components/ui/data-table-controls"
 import {
   Dialog,
   DialogContent,
@@ -54,6 +60,12 @@ import { useSubmitPending } from "@/lib/use-submit-pending"
 import { cn } from "@/lib/utils"
 
 type TeamFilter = "all" | "active" | "inactive" | "pending"
+type TeamSortKey =
+  | "nombreCompleto"
+  | "alias"
+  | "correo"
+  | "nombreRol"
+  | "actividad"
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -86,6 +98,10 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
   )
   const [statusFilter, setStatusFilter] = useState<TeamFilter>("all")
   const [searchQuery, setSearchQuery] = useState(data.buscar || "")
+  const [sortKey, setSortKey] = useState<TeamSortKey>("nombreCompleto")
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const [syncedNav, setSyncedNav] = useState(navVersion)
   if (syncedNav !== navVersion) {
@@ -96,6 +112,7 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
         : "tabla"
     )
     setSearchQuery(data.buscar || "")
+    setPage(1)
   }
   const [modalAgregar, setModalAgregar] = useState(false)
   const [selected, setSelected] = useState<PersonalItem | null>(null)
@@ -105,9 +122,27 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
   const defaultRolId = data.roles[0]?.id ?? "2"
   const [createRolId, setCreateRolId] = useState(defaultRolId)
   const [createActividad, setCreateActividad] = useState("Activo")
+  const [createAlias, setCreateAlias] = useState("")
+  const [createCorreo, setCreateCorreo] = useState("")
+  const [createClave, setCreateClave] = useState("Stoncks2026!")
 
   const [editRolId, setEditRolId] = useState(defaultRolId)
   const [editActividad, setEditActividad] = useState("Activo")
+
+  const aliasDuplicate = useMemo(() => {
+    const clean = createAlias.trim().toLowerCase()
+    if (!clean) return false
+    return data.personal.some((u) => u.alias.toLowerCase() === clean)
+  }, [createAlias, data.personal])
+
+  const correoDuplicate = useMemo(() => {
+    const clean = createCorreo.trim().toLowerCase()
+    if (!clean) return false
+    return data.personal.some((u) => u.correo.toLowerCase() === clean)
+  }, [createCorreo, data.personal])
+
+  const claveTooShort =
+    createClave.length > 0 && createClave.length < 6
 
   const counts = useMemo(() => {
     let active = 0
@@ -138,6 +173,44 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
       )
     })
   }, [data.personal, statusFilter, searchQuery])
+
+  const sortedPersonal = useMemo(() => {
+    const copy = [...filteredPersonal]
+    const mult = sortDir === "asc" ? 1 : -1
+    copy.sort((a, b) => {
+      const av = (a[sortKey] || "").toLowerCase()
+      const bv = (b[sortKey] || "").toLowerCase()
+      return av.localeCompare(bv, "es") * mult
+    })
+    return copy
+  }, [filteredPersonal, sortKey, sortDir])
+
+  const totalPages = Math.max(1, Math.ceil(sortedPersonal.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginatedPersonal = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return sortedPersonal.slice(start, start + pageSize)
+  }, [sortedPersonal, safePage, pageSize])
+
+  const handleSort = (key: TeamSortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    } else {
+      setSortKey(key)
+      setSortDir("asc")
+    }
+    setPage(1)
+  }
+
+  const openCreateModal = () => {
+    setCreateRolId(defaultRolId)
+    setCreateActividad("Activo")
+    setCreateAlias("")
+    setCreateCorreo("")
+    setCreateClave("Stoncks2026!")
+    createSubmit.resetPending()
+    setModalAgregar(true)
+  }
 
   const openPersonalDetail = (u: PersonalItem) => {
     setEditRolId(u.idRol || defaultRolId)
@@ -184,41 +257,38 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
       title="Personal y Accesos"
       subtitle="Control de equipo, roles operativos y claves temporales de tu organización."
       actions={
-        isAdmin ? (
-          <CustomizableSlot
-            id="per-btn-agregar"
-            label="Botón Agregar colaborador"
-          >
-            <Button
-              type="button"
-              variant="liquidPrimary"
-              size="sm"
-              onClick={() => {
-                setCreateRolId(defaultRolId)
-                setCreateActividad("Activo")
-                createSubmit.resetPending()
-                setModalAgregar(true)
-              }}
-              className="gap-1.5"
+        <div data-tour="per-actions" className="flex items-center">
+          {isAdmin ? (
+            <CustomizableSlot
+              id="per-btn-agregar"
+              label="Botón Agregar colaborador"
             >
-              <UserPlus className="size-4" />
-              Agregar colaborador
-            </Button>
-          </CustomizableSlot>
-        ) : (
-          <Badge
-            variant="outline"
-            className="gap-1.5 bg-[var(--glass-bg-subtle)] text-muted-foreground backdrop-blur-md"
-          >
-            <ShieldCheck className="size-3.5" />
-            Solo lectura ({data.usuario.nombreRol})
-          </Badge>
-        )
+              <Button
+                type="button"
+                variant="liquidPrimary"
+                size="sm"
+                onClick={openCreateModal}
+                className="gap-1.5"
+              >
+                <UserPlus className="size-4" />
+                Agregar colaborador
+              </Button>
+            </CustomizableSlot>
+          ) : (
+            <Badge
+              variant="outline"
+              className="gap-1.5 bg-[var(--glass-bg-subtle)] text-muted-foreground backdrop-blur-md"
+            >
+              <ShieldCheck className="size-3.5" />
+              Solo lectura ({data.usuario.nombreRol})
+            </Badge>
+          )}
+        </div>
       }
     >
       <div ref={scopeRef} className="space-y-4">
         {/* Toolbar */}
-        <Card className="py-0">
+        <Card data-tour="per-toolbar" className="py-0">
           <CardContent className="space-y-3 p-3.5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <form
@@ -233,7 +303,10 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                     data-search-input
                     name="buscar"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value)
+                      setPage(1)
+                    }}
                     placeholder="Buscar por nombre, alias o correo… (/)"
                     className="pl-9 pr-8"
                   />
@@ -312,7 +385,10 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                       <button
                         key={chip.id}
                         type="button"
-                        onClick={() => setStatusFilter(chip.id)}
+                        onClick={() => {
+                          setStatusFilter(chip.id)
+                          setPage(1)
+                        }}
                         className={cn(
                           "relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-2.5 py-1 text-xs font-medium transition-[color,border-color] duration-150 ease-[var(--ease-out)]",
                           active
@@ -386,11 +462,11 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                     Mostrar todos
                   </Button>
                 )}
-                {isAdmin && !data.buscar && data.personal.length === 0 && (
+                {isAdmin && (
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => setModalAgregar(true)}
+                    onClick={openCreateModal}
                   >
                     <Plus className="mr-1.5 size-4" />
                     Agregar colaborador
@@ -400,20 +476,46 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
             </CardContent>
           </Card>
         ) : vista === "tabla" ? (
-          <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
-            <Table>
-              <TableHeader className="bg-muted/60">
-                <TableRow>
-                  <TableHead>Colaborador</TableHead>
-                  <TableHead>Alias</TableHead>
-                  <TableHead>Correo</TableHead>
-                  <TableHead>Rol</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Acción</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPersonal.map((u) => (
+          <div className="space-y-3">
+            <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
+              <Table>
+                <TableHeader className="bg-muted/60">
+                  <TableRow>
+                    <SortableHead
+                      label="Colaborador"
+                      active={sortKey === "nombreCompleto"}
+                      dir={sortDir}
+                      onSort={() => handleSort("nombreCompleto")}
+                    />
+                    <SortableHead
+                      label="Alias"
+                      active={sortKey === "alias"}
+                      dir={sortDir}
+                      onSort={() => handleSort("alias")}
+                    />
+                    <SortableHead
+                      label="Correo"
+                      active={sortKey === "correo"}
+                      dir={sortDir}
+                      onSort={() => handleSort("correo")}
+                    />
+                    <SortableHead
+                      label="Rol"
+                      active={sortKey === "nombreRol"}
+                      dir={sortDir}
+                      onSort={() => handleSort("nombreRol")}
+                    />
+                    <SortableHead
+                      label="Estado"
+                      active={sortKey === "actividad"}
+                      dir={sortDir}
+                      onSort={() => handleSort("actividad")}
+                    />
+                    <TableHead className="text-right">Acción</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedPersonal.map((u) => (
                   <TableRow
                     key={u.id}
                     onClick={() => openPersonalDetail(u)}
@@ -475,9 +577,22 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
               </TableBody>
             </Table>
           </Card>
+          <TablePagination
+            totalItems={sortedPersonal.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="colaboradores"
+          />
+        </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredPersonal.map((u) => (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {paginatedPersonal.map((u) => (
               <Card
                 key={u.id}
                 onClick={() => openPersonalDetail(u)}
@@ -529,6 +644,18 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
               </Card>
             ))}
           </div>
+          <TablePagination
+            totalItems={sortedPersonal.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="colaboradores"
+          />
+        </div>
         )}
       </div>
 
@@ -551,7 +678,23 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
           <form
             action={`${data.ctx}/personal`}
             method="post"
-            onSubmit={(e) => createSubmit.handleSubmit(e)}
+            onSubmit={(e) =>
+              createSubmit.handleSubmit(e, () => {
+                if (aliasDuplicate) {
+                  toast.error("Ese alias ya está asignado a otro colaborador.")
+                  return false
+                }
+                if (correoDuplicate) {
+                  toast.error("Ese correo ya pertenece a otro colaborador.")
+                  return false
+                }
+                if (createClave.length < 6) {
+                  toast.error("La clave temporal debe tener al menos 6 caracteres.")
+                  return false
+                }
+                return true
+              })
+            }
             className="space-y-4"
           >
             <input type="hidden" name="accion" value="crear" />
@@ -576,11 +719,20 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                   id="per-alias"
                   name="alias"
                   required
+                  value={createAlias}
+                  onChange={(e) => setCreateAlias(e.target.value)}
+                  aria-invalid={aliasDuplicate}
                   autoCapitalize="none"
                   autoCorrect="off"
                   placeholder="vmendoza"
-                  className="font-mono"
+                  className={cn("font-mono", aliasDuplicate && "border-rose-500")}
                 />
+                {aliasDuplicate && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    Este alias ya está en uso.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -590,8 +742,18 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                   name="correo"
                   type="email"
                   required
+                  value={createCorreo}
+                  onChange={(e) => setCreateCorreo(e.target.value)}
+                  aria-invalid={correoDuplicate}
                   placeholder="valeria@empresa.com"
+                  className={cn(correoDuplicate && "border-rose-500")}
                 />
+                {correoDuplicate && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    Este correo ya está registrado.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -633,9 +795,18 @@ export function PersonalPage({ data }: { data: SsrPayload }) {
                   name="claveTemporal"
                   type="text"
                   required
-                  defaultValue="Stoncks2026!"
-                  className="font-mono"
+                  minLength={6}
+                  value={createClave}
+                  onChange={(e) => setCreateClave(e.target.value)}
+                  aria-invalid={claveTooShort}
+                  className={cn("font-mono", claveTooShort && "border-rose-500")}
                 />
+                {claveTooShort && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    Mínimo 6 caracteres para la clave temporal.
+                  </p>
+                )}
               </div>
             </div>
 

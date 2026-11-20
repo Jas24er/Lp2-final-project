@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import gsap from "gsap"
 import { AnimatePresence, motion } from "motion/react"
 import {
+  AlertCircle,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
@@ -24,6 +25,11 @@ import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  SortableHead,
+  TablePagination,
+  type SortDir,
+} from "@/components/ui/data-table-controls"
 import {
   Dialog,
   DialogContent,
@@ -75,6 +81,13 @@ interface MasivaRow {
   tipo: string
   cantidad: number
 }
+
+type MovSortKey =
+  | "fechaHora"
+  | "tipoMovimiento"
+  | "nombreProducto"
+  | "cantidad"
+  | "estado"
 
 function isAnulado(estado?: string) {
   return (estado ?? "").toUpperCase() === "ANULADO"
@@ -129,6 +142,10 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
   )
   const [filterTipo, setFilterTipo] = useState(data.tipo || "__ALL__")
   const [quickTipo, setQuickTipo] = useState<string>("__ALL__")
+  const [sortKey, setSortKey] = useState<MovSortKey>("fechaHora")
+  const [sortDir, setSortDir] = useState<SortDir>("desc")
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const [modalNuevo, setModalNuevo] = useState(false)
   const [modalMasiva, setModalMasiva] = useState(false)
@@ -154,6 +171,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
     )
     setFilterTipo(data.tipo || "__ALL__")
     setQuickTipo("__ALL__")
+    setPage(1)
   }
 
   // Prellenar modal de Nuevo Movimiento si viene desde "Reabastecer" en Home (?nuevo=1...)
@@ -202,6 +220,77 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
     if (quickTipo === "__ALL__") return data.movimientos
     return data.movimientos.filter((m) => m.tipoMovimiento === quickTipo)
   }, [data.movimientos, quickTipo])
+
+  const sortedMovements = useMemo(() => {
+    const copy = [...visibleMovements]
+    const mult = sortDir === "asc" ? 1 : -1
+    copy.sort((a, b) => {
+      if (sortKey === "cantidad") {
+        return (a.cantidad - b.cantidad) * mult
+      }
+      const av = (a[sortKey] || "").toLowerCase()
+      const bv = (b[sortKey] || "").toLowerCase()
+      return av.localeCompare(bv, "es") * mult
+    })
+    return copy
+  }, [visibleMovements, sortKey, sortDir])
+
+  const totalPages = Math.max(1, Math.ceil(sortedMovements.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginatedMovements = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return sortedMovements.slice(start, start + pageSize)
+  }, [sortedMovements, safePage, pageSize])
+
+  const handleSort = (key: MovSortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    } else {
+      setSortKey(key)
+      setSortDir(key === "fechaHora" ? "desc" : "asc")
+    }
+    setPage(1)
+  }
+
+  const selectedNuevoProd = useMemo(
+    () => data.productos.find((p) => p.id === nuevoProdId) ?? null,
+    [data.productos, nuevoProdId]
+  )
+
+  const projectedNuevoStock = useMemo(() => {
+    if (!selectedNuevoProd) return null
+    const base = selectedNuevoProd.stockDisponible
+    if (nuevoTipo === "Entrada") return base + nuevoCant
+    if (nuevoTipo === "Salida") return base - nuevoCant
+    if (nuevoTipo === "Transferencia") return base
+    return nuevoCant
+  }, [selectedNuevoProd, nuevoTipo, nuevoCant])
+
+  const insufficientNuevoStock = Boolean(
+    selectedNuevoProd &&
+      (nuevoTipo === "Salida" || nuevoTipo === "Transferencia") &&
+      nuevoCant > selectedNuevoProd.stockDisponible
+  )
+
+  const masivaAnalysis = useMemo(() => {
+    const stockMap = new Map<string, number>()
+    for (const p of data.productos) {
+      stockMap.set(p.id, p.stockDisponible)
+    }
+    const rows = masivaRows.map((r) => {
+      const availableBefore = stockMap.get(r.idProducto) ?? 0
+      const after =
+        r.tipo === "Salida"
+          ? availableBefore - r.cantidad
+          : availableBefore + r.cantidad
+      const insufficient = r.tipo === "Salida" && r.cantidad > availableBefore
+      if (r.idProducto) {
+        stockMap.set(r.idProducto, after)
+      }
+      return { availableBefore, after, insufficient }
+    })
+    return { rows, hasInsufficient: rows.some((row) => row.insufficient) }
+  }, [masivaRows, data.productos])
 
   const openComprobante = (m: MovimientoItem) => {
     setSelected(m)
@@ -344,6 +433,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
 
   const toggleQuickTipo = (t: string) => {
     setQuickTipo((curr) => (curr === t ? "__ALL__" : t))
+    setPage(1)
   }
 
   return (
@@ -352,7 +442,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
       title="Movimientos de Inventario"
       subtitle="Kardex auditable de entradas, salidas, transferencias entre bodegas y ajustes."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="mov-actions" className="flex flex-wrap items-center gap-2">
           <CustomizableSlot id="mov-btn-escaner" label="Botón Escáner">
             <Button
               type="button"
@@ -421,7 +511,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
           label="Tarjetas KPI Kardex"
           block
         >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div data-tour="mov-kpis" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
               {
                 tipo: "Entrada",
@@ -500,7 +590,7 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
         </CustomizableSlot>
 
         {/* Filter Bar */}
-        <Card className="border-border/90 py-0 shadow-xs">
+        <Card data-tour="mov-filters" className="border-border/90 py-0 shadow-xs">
           <CardContent className="p-3.5">
             <form
               key={navVersion}
@@ -636,29 +726,69 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => setModalNuevo(true)}
+                  onClick={() => {
+                    setNuevoTipo(quickTipo !== "__ALL__" ? quickTipo : "Entrada")
+                    setNuevoProdId(defaultProdId)
+                    setNuevoCant(1)
+                    setNuevoMotivo("")
+                    nuevoSubmit.resetPending()
+                    setModalNuevo(true)
+                  }}
                 >
                   <Plus className="mr-1.5 size-4" />
-                  Nuevo movimiento
+                  {quickTipo !== "__ALL__"
+                    ? `Registrar ${quickTipo}`
+                    : "Nuevo movimiento"}
                 </Button>
               </div>
             </CardContent>
           </Card>
         ) : vista === "tabla" ? (
-          <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
-            <Table>
-              <TableHeader className="bg-muted/60">
-                <TableRow>
-                  <TableHead className="w-[155px]">Folio / Fecha</TableHead>
-                  <TableHead className="w-[125px]">Tipo</TableHead>
-                  <TableHead>Producto / SKU</TableHead>
-                  <TableHead>Ruta / Autor</TableHead>
-                  <TableHead className="text-right">Cant. / Saldo</TableHead>
-                  <TableHead className="w-[110px] text-right">Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleMovements.map((m) => (
+          <div className="space-y-3">
+            <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
+              <Table>
+                <TableHeader className="bg-muted/60">
+                  <TableRow>
+                    <SortableHead
+                      label="Folio / Fecha"
+                      active={sortKey === "fechaHora"}
+                      dir={sortDir}
+                      onSort={() => handleSort("fechaHora")}
+                      className="w-[155px]"
+                    />
+                    <SortableHead
+                      label="Tipo"
+                      active={sortKey === "tipoMovimiento"}
+                      dir={sortDir}
+                      onSort={() => handleSort("tipoMovimiento")}
+                      className="w-[125px]"
+                    />
+                    <SortableHead
+                      label="Producto / SKU"
+                      active={sortKey === "nombreProducto"}
+                      dir={sortDir}
+                      onSort={() => handleSort("nombreProducto")}
+                    />
+                    <TableHead>Ruta / Autor</TableHead>
+                    <SortableHead
+                      label="Cant. / Saldo"
+                      active={sortKey === "cantidad"}
+                      dir={sortDir}
+                      onSort={() => handleSort("cantidad")}
+                      align="right"
+                    />
+                    <SortableHead
+                      label="Estado"
+                      active={sortKey === "estado"}
+                      dir={sortDir}
+                      onSort={() => handleSort("estado")}
+                      align="right"
+                      className="w-[110px]"
+                    />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedMovements.map((m) => (
                   <TableRow
                     key={m.id}
                     onClick={() => openComprobante(m)}
@@ -734,9 +864,22 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
               </TableBody>
             </Table>
           </Card>
+          <TablePagination
+            totalItems={sortedMovements.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="movimientos"
+          />
+        </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-            {visibleMovements.map((m) => (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+              {paginatedMovements.map((m) => (
               <Card
                 key={m.id}
                 onClick={() => openComprobante(m)}
@@ -781,6 +924,18 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
               </Card>
             ))}
           </div>
+          <TablePagination
+            totalItems={sortedMovements.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="movimientos"
+          />
+        </div>
         )}
       </div>
 
@@ -809,6 +964,12 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                 if (!nuevoProdId) {
                   toast.error(
                     "Selecciona un producto para registrar el movimiento."
+                  )
+                  return false
+                }
+                if (insufficientNuevoStock && selectedNuevoProd) {
+                  toast.error(
+                    `Stock insuficiente: solo hay ${selectedNuevoProd.stockDisponible} unidades disponibles.`
                   )
                   return false
                 }
@@ -933,6 +1094,38 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                     +10
                   </Button>
                 </div>
+
+                {selectedNuevoProd && projectedNuevoStock !== null && (
+                  <div
+                    className={cn(
+                      "mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs",
+                      insufficientNuevoStock
+                        ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                        : "border-border/70 bg-muted/45 text-muted-foreground"
+                    )}
+                  >
+                    {insufficientNuevoStock ? (
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <AlertCircle className="size-3.5 shrink-0" />
+                        Stock insuficiente: solo hay{" "}
+                        <strong className="font-mono">
+                          {selectedNuevoProd.stockDisponible}
+                        </strong>{" "}
+                        u. disponibles.
+                      </span>
+                    ) : (
+                      <span>
+                        Stock actual:{" "}
+                        <strong className="font-mono text-foreground">
+                          {selectedNuevoProd.stockDisponible} u.
+                        </strong>
+                      </span>
+                    )}
+                    <span className="font-mono font-semibold text-foreground">
+                      Saldo estimado: {projectedNuevoStock} u.
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1011,7 +1204,17 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
           <form
             action={`${data.ctx}/movimientos`}
             method="post"
-            onSubmit={(e) => masivaSubmit.handleSubmit(e)}
+            onSubmit={(e) =>
+              masivaSubmit.handleSubmit(e, () => {
+                if (masivaAnalysis.hasInsufficient) {
+                  toast.error(
+                    "Hay líneas de salida que superan el stock disponible. Corrígelas antes de procesar."
+                  )
+                  return false
+                }
+                return true
+              })
+            }
             className="space-y-4"
           >
             <input type="hidden" name="accion" value="masiva" />
@@ -1061,7 +1264,10 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                 className="max-h-[260px] space-y-2 overflow-y-auto pr-1"
               >
                 <AnimatePresence initial={false}>
-                  {masivaRows.map((row) => (
+                  {masivaRows.map((row, idx) => {
+                    const info = masivaAnalysis.rows[idx]
+                    const bad = Boolean(info?.insufficient)
+                    return (
                     <motion.div
                       key={row.uid}
                       layout
@@ -1069,7 +1275,12 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -6, scale: 0.96 }}
                       transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
-                      className="grid grid-cols-12 items-center gap-2 rounded-lg border border-border/70 bg-[var(--glass-bg-subtle)] p-2"
+                      className={cn(
+                        "grid grid-cols-12 items-center gap-2 rounded-lg border p-2",
+                        bad
+                          ? "border-rose-500/50 bg-rose-500/8"
+                          : "border-border/70 bg-[var(--glass-bg-subtle)]"
+                      )}
                     >
                     <input
                       type="hidden"
@@ -1164,9 +1375,16 @@ export function MovimientosPage({ data }: { data: SsrPayload }) {
                       </Button>
                     </div>
                     </motion.div>
-                  ))}
+                    )
+                  })}
                 </AnimatePresence>
               </div>
+              {masivaAnalysis.hasInsufficient && (
+                <p className="flex items-center gap-1.5 pt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="size-3.5 shrink-0" />
+                  Una o más salidas exceden el stock disponible en esa línea del lote.
+                </p>
+              )}
             </div>
 
             <DialogFooter>

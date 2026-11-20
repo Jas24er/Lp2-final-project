@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import Chart from "chart.js/auto"
 import gsap from "gsap"
 import {
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   Package,
   PieChart,
+  Printer,
   Users,
   Warehouse,
 } from "lucide-react"
@@ -30,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
   TableBody,
@@ -113,6 +116,7 @@ function syncTrendTheme(chart: Chart, theme: ChartTheme) {
 export function HomePage({ data }: { data: SsrPayload }) {
   const { resolvedTheme } = useTheme()
   const { activePrimaryHex } = useCustomization()
+  const isAdmin = data.usuario.nombreRol === "Administrador"
   const gridRef = useRef<HTMLDivElement>(null)
   const pastelCanvasRef = useRef<HTMLCanvasElement>(null)
   const tendenciaCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -518,13 +522,53 @@ export function HomePage({ data }: { data: SsrPayload }) {
     setHiddenDatasets((prev) => ({ ...prev, [datasetIndex]: nextHidden }))
   }
 
+  const handlePrintReport = useCallback(() => {
+    if (typeof document === "undefined") return
+    document.body.dataset.printTarget = "reporte"
+    let cleaned = false
+    const cleanup = () => {
+      if (cleaned) return
+      cleaned = true
+      delete document.body.dataset.printTarget
+    }
+    window.addEventListener("afterprint", cleanup, { once: true })
+    requestAnimationFrame(() => {
+      window.print()
+      window.setTimeout(cleanup, 1200)
+    })
+  }, [])
+
+  const todayFormatted = useMemo(
+    () =>
+      new Intl.DateTimeFormat("es-MX", {
+        dateStyle: "long",
+        timeStyle: "short",
+      }).format(new Date()),
+    []
+  )
+
   return (
     <AppShell
       data={data}
       title={data.usuario.nombreEmpresa || "Panel Principal"}
-      subtitle="Existencias disponibles, flujo de movimientos y personal registrado."
+      subtitle={
+        isAdmin
+          ? "Existencias disponibles, flujo de movimientos y personal registrado."
+          : "Existencias disponibles, alertas de reposición y flujo de movimientos."
+      }
       actions={
         <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePrintReport}
+            className="gap-1.5"
+            title="Imprimir o guardar reporte ejecutivo en PDF"
+          >
+            <Printer className="size-3.5" />
+            <span className="hidden sm:inline">Imprimir reporte</span>
+          </Button>
           <CustomizableSlot id="home-btn-movimientos" label="Botón Movimientos">
             <Button variant="outline" size="sm" asChild>
               <a href={`${data.ctx}/movimientos`}>
@@ -547,7 +591,10 @@ export function HomePage({ data }: { data: SsrPayload }) {
       <div ref={gridRef} className="space-y-5">
         {/* Banda KPI continua dividida con hairlines de 1px */}
         <CustomizableSlot id="home-kpi-strip" label="Banda de KPIs" block>
-          <div className="liquid-glass-card home-stage-1 overflow-hidden rounded-2xl border">
+          <div
+            data-tour="home-kpis"
+            className="liquid-glass-card home-stage-1 overflow-hidden rounded-2xl border"
+          >
             <div className="grid grid-cols-1 divide-y divide-border/70 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
               <div className="flex items-center justify-between gap-3 px-4 py-3.5 transition-[background-color] duration-150 ease-[var(--ease-out)] hover:bg-white/40 dark:hover:bg-white/[0.04] lg:block lg:px-5 lg:py-4">
                 <div className="flex items-center justify-between gap-2">
@@ -632,7 +679,10 @@ export function HomePage({ data }: { data: SsrPayload }) {
         </CustomizableSlot>
 
         {/* Fila 2: Gráficas analíticas */}
-        <div className="home-stage-2 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div
+          data-tour="home-charts"
+          className="home-stage-2 grid grid-cols-1 gap-5 lg:grid-cols-2"
+        >
           {/* Distribución de stock */}
           <CustomizableSlot
             id="home-card-distribucion"
@@ -862,72 +912,78 @@ export function HomePage({ data }: { data: SsrPayload }) {
           </CustomizableSlot>
         </div>
 
-        {/* Fila 3: Equipo y Reposición accionable */}
-        <div className="home-stage-3 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* Equipo de trabajo */}
-          <CustomizableSlot id="home-card-equipo" label="Tarjeta Equipo" block>
-            <Card className="st-interactive-card h-full min-w-0">
-              <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <Users className="size-4 text-muted-foreground" />
-                  <span>Equipo operativo</span>
-                </CardTitle>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={`${data.ctx}/personal`}>Ver personal</a>
-                </Button>
-              </CardHeader>
-              <CardContent className="min-w-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Nombre</TableHead>
-                      <TableHead>Rol</TableHead>
-                      <TableHead className="text-right">Estado</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.empleados.map((emp, idx) => {
-                      const isActive =
-                        emp.actividad.toLowerCase().includes("activ") &&
-                        !emp.actividad.toLowerCase().includes("inactiv")
-                      return (
-                        <TableRow key={`${emp.nombre}-${idx}`}>
-                          <TableCell className="font-medium text-foreground">
-                            {emp.nombre}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="font-medium">
-                              {emp.rol}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className={`size-1.5 rounded-full ${
-                                  isActive ? "bg-emerald-500" : "bg-zinc-400"
-                                }`}
-                              />
-                              <span>{emp.actividad}</span>
-                            </span>
+        {/* Fila 3: Equipo (solo Admin) y Reposición accionable */}
+        <div
+          className={`home-stage-3 grid grid-cols-1 gap-5 ${
+            isAdmin ? "lg:grid-cols-2" : "lg:grid-cols-1"
+          }`}
+        >
+          {/* Equipo de trabajo (solo Administrador) */}
+          {isAdmin && (
+            <CustomizableSlot id="home-card-equipo" label="Tarjeta Equipo" block>
+              <Card className="st-interactive-card h-full min-w-0">
+                <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3">
+                  <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                    <Users className="size-4 text-muted-foreground" />
+                    <span>Equipo operativo</span>
+                  </CardTitle>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`${data.ctx}/personal`}>Ver personal</a>
+                  </Button>
+                </CardHeader>
+                <CardContent className="min-w-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nombre</TableHead>
+                        <TableHead>Rol</TableHead>
+                        <TableHead className="text-right">Estado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.empleados.map((emp, idx) => {
+                        const isActive =
+                          emp.actividad.toLowerCase().includes("activ") &&
+                          !emp.actividad.toLowerCase().includes("inactiv")
+                        return (
+                          <TableRow key={`${emp.nombre}-${idx}`}>
+                            <TableCell className="font-medium text-foreground">
+                              {emp.nombre}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="secondary" className="font-medium">
+                                {emp.rol}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right text-xs text-muted-foreground">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={`size-1.5 rounded-full ${
+                                    isActive ? "bg-emerald-500" : "bg-zinc-400"
+                                  }`}
+                                />
+                                <span>{emp.actividad}</span>
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                      {data.empleados.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={3}
+                            className="py-8 text-center text-muted-foreground"
+                          >
+                            Sin empleados registrados.
                           </TableCell>
                         </TableRow>
-                      )
-                    })}
-                    {data.empleados.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={3}
-                          className="py-8 text-center text-muted-foreground"
-                        >
-                          Sin empleados registrados.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </CustomizableSlot>
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </CustomizableSlot>
+          )}
 
           {/* Lista accionable de SKUs con stock bajo o agotado */}
           <CustomizableSlot
@@ -935,7 +991,7 @@ export function HomePage({ data }: { data: SsrPayload }) {
             label="Tarjeta Estado de Stock"
             block
           >
-            <Card className="st-interactive-card h-full min-w-0">
+            <Card data-tour="home-restock" className="st-interactive-card h-full min-w-0">
               <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-3">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -986,9 +1042,9 @@ export function HomePage({ data }: { data: SsrPayload }) {
 
                 {loadingAlerts ? (
                   <div className="space-y-2">
-                    <div className="h-11 animate-pulse rounded-md bg-muted/50" />
-                    <div className="h-11 animate-pulse rounded-md bg-muted/50" />
-                    <div className="h-11 animate-pulse rounded-md bg-muted/50" />
+                    <Skeleton className="h-11 w-full rounded-lg" />
+                    <Skeleton className="h-11 w-full rounded-lg" />
+                    <Skeleton className="h-11 w-full rounded-lg" />
                   </div>
                 ) : actionableSkus.length > 0 ? (
                   <div className="divide-y divide-border/70 rounded-xl border border-border/70 bg-white/30 dark:bg-white/[0.02]">
@@ -1091,6 +1147,206 @@ export function HomePage({ data }: { data: SsrPayload }) {
           </CustomizableSlot>
         </div>
       </div>
+
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div id="areaReporteHome" className="hidden" aria-hidden="true">
+            <div className="mx-auto max-w-[840px] space-y-6 p-6 font-sans text-zinc-900">
+              <header className="border-b-2 border-zinc-900 pb-4">
+                <p className="font-mono text-xs tracking-wider text-zinc-500 uppercase">
+                  Reporte Ejecutivo de Inventario · stoNcksWeb
+                </p>
+                <h1 className="mt-1 text-2xl font-bold text-zinc-950">
+                  {data.usuario.nombreEmpresa || "Resumen Operativo"}
+                </h1>
+                <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-600">
+                  <span>
+                    <strong>Generado por:</strong>{" "}
+                    {data.usuario.nombreCompleto || "Usuario"} (
+                    {data.usuario.nombreRol || "Operativo"})
+                  </span>
+                  <span>
+                    <strong>Periodo:</strong> {data.periodo}
+                  </span>
+                  <span>
+                    <strong>Fecha:</strong> {todayFormatted}
+                  </span>
+                </div>
+              </header>
+
+              <section className="report-print-section grid grid-cols-4 gap-3">
+                <div className="rounded-lg border border-zinc-300 p-3">
+                  <p className="text-[11px] text-zinc-500">Stock disponible</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-zinc-950">
+                    {okCount.toLocaleString("es-MX")}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-zinc-300 p-3">
+                  <p className="text-[11px] text-zinc-500">Stock bajo</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-zinc-950">
+                    {warnCount.toLocaleString("es-MX")}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-zinc-300 p-3">
+                  <p className="text-[11px] text-zinc-500">Agotados</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-zinc-950">
+                    {dangerCount.toLocaleString("es-MX")}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-zinc-300 p-3">
+                  <p className="text-[11px] text-zinc-500">Salud operativa</p>
+                  <p className="mt-1 font-mono text-xl font-bold text-zinc-950">
+                    {sumWeight === 0 ? "—" : `${pOk}%`}
+                  </p>
+                </div>
+              </section>
+
+              <section className="report-print-section space-y-2">
+                <h2 className="text-sm font-bold text-zinc-950">
+                  Distribución de existencias por categoría
+                </h2>
+                {data.pastel.length === 0 ? (
+                  <p className="text-xs text-zinc-600">
+                    Sin existencias registradas.
+                  </p>
+                ) : (
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-300 text-left text-zinc-600">
+                        <th className="py-1.5">Categoría</th>
+                        <th className="py-1.5 text-right">Unidades</th>
+                        <th className="py-1.5 text-right">Participación</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.pastel.map((pt) => (
+                        <tr key={pt.categoria} className="border-b border-zinc-200">
+                          <td className="py-1.5 font-medium text-zinc-900">
+                            {pt.categoria}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">
+                            {pt.stockCategoria.toLocaleString("es-MX")}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">
+                            {pt.porcentaje}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+
+              <section className="report-print-section space-y-2">
+                <h2 className="text-sm font-bold text-zinc-950">
+                  Tendencia de movimientos ({data.periodo})
+                </h2>
+                {data.tendencia.length === 0 ? (
+                  <p className="text-xs text-zinc-600">
+                    Sin movimientos en este periodo.
+                  </p>
+                ) : (
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-300 text-left text-zinc-600">
+                        <th className="py-1.5">Fecha / Etiqueta</th>
+                        <th className="py-1.5 text-right">Entradas</th>
+                        <th className="py-1.5 text-right">Salidas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.tendencia.map((t) => (
+                        <tr key={t.fecha} className="border-b border-zinc-200">
+                          <td className="py-1.5 font-medium text-zinc-900">
+                            {t.fecha}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">
+                            {t.entradas}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">
+                            {t.salidas}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+
+              <section className="report-print-section space-y-2">
+                <h2 className="text-sm font-bold text-zinc-950">
+                  SKUs prioritarios para reposición
+                </h2>
+                {actionableSkus.length === 0 ? (
+                  <p className="text-xs text-zinc-600">
+                    {totalAlerts > 0
+                      ? `${warnCount} SKUs en stock bajo y ${dangerCount} agotados.`
+                      : "Todos los SKUs operan sobre su stock mínimo."}
+                  </p>
+                ) : (
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-300 text-left text-zinc-600">
+                        <th className="py-1.5">SKU</th>
+                        <th className="py-1.5">Producto</th>
+                        <th className="py-1.5 text-right">Disponible / Mínimo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {actionableSkus.map((sku) => (
+                        <tr key={sku.id} className="border-b border-zinc-200">
+                          <td className="py-1.5 font-mono text-zinc-900">
+                            {sku.codigoSKU}
+                          </td>
+                          <td className="py-1.5 font-medium text-zinc-900">
+                            {sku.nombre}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">
+                            {sku.stockDisponible} / {sku.stockMinimo}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+
+              {isAdmin && data.empleados.length > 0 && (
+                <section className="report-print-section space-y-2">
+                  <h2 className="text-sm font-bold text-zinc-950">
+                    Equipo operativo registrado
+                  </h2>
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-zinc-300 text-left text-zinc-600">
+                        <th className="py-1.5">Nombre</th>
+                        <th className="py-1.5">Rol</th>
+                        <th className="py-1.5 text-right">Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.empleados.map((emp, idx) => (
+                        <tr
+                          key={`${emp.nombre}-${idx}`}
+                          className="border-b border-zinc-200"
+                        >
+                          <td className="py-1.5 font-medium text-zinc-900">
+                            {emp.nombre}
+                          </td>
+                          <td className="py-1.5 text-zinc-700">{emp.rol}</td>
+                          <td className="py-1.5 text-right text-zinc-700">
+                            {emp.actividad}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </AppShell>
   )
 }

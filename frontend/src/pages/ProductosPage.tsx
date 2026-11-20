@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import gsap from "gsap"
 import { LayoutGroup, motion } from "motion/react"
 import {
+  AlertCircle,
+  AlertTriangle,
   Check,
   Copy,
   Download,
@@ -21,6 +23,11 @@ import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  SortableHead,
+  TablePagination,
+  type SortDir,
+} from "@/components/ui/data-table-controls"
 import {
   Dialog,
   DialogContent,
@@ -57,6 +64,20 @@ import { useSubmitPending } from "@/lib/use-submit-pending"
 import { cn } from "@/lib/utils"
 
 type StockFilter = "all" | "ok" | "low" | "out"
+type ProductSortKey =
+  | "nombre"
+  | "codigoSKU"
+  | "nombreCategoria"
+  | "precio"
+  | "stockDisponible"
+  | "stockMinimo"
+  | "estado"
+
+function stockStatusRank(p: ProductoItem): number {
+  if (p.stockDisponible <= 0) return 0
+  if (p.stockDisponible <= p.stockMinimo) return 1
+  return 2
+}
 
 function stockStatusBadge(p: ProductoItem) {
   if (p.stockDisponible <= 0) {
@@ -170,11 +191,16 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
   )
   const [stockFilter, setStockFilter] = useState<StockFilter>("all")
   const [catFilter, setCatFilter] = useState<string>("__ALL__")
+  const [sortKey, setSortKey] = useState<ProductSortKey>("nombre")
+  const [sortDir, setSortDir] = useState<SortDir>("asc")
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   const [syncedNav, setSyncedNav] = useState(navVersion)
   if (syncedNav !== navVersion) {
     setSyncedNav(navVersion)
     setVista(data.vista === "tabla" ? "tabla" : "catalogo")
+    setPage(1)
   }
 
   const [modalAgregar, setModalAgregar] = useState(false)
@@ -191,18 +217,64 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
   const catSubmit = useSubmitPending()
   const unitSubmit = useSubmitPending()
 
-  // Form states for Radix Select synchronization
+  // Form states for Radix Select synchronization & inline validation
   const defaultCatId = data.categorias[0]?.id ?? ""
   const defaultUnitId = data.unidades[0]?.id ?? ""
 
   const [createCatId, setCreateCatId] = useState(defaultCatId)
   const [createPreview, setCreatePreview] = useState("")
+  const [createNombre, setCreateNombre] = useState("")
+  const [createSku, setCreateSku] = useState("")
+  const [createPrecio, setCreatePrecio] = useState("0.00")
+  const [createStockIni, setCreateStockIni] = useState("0")
+  const [createStockMin, setCreateStockMin] = useState("5")
 
   const [editCatId, setEditCatId] = useState("")
   const [editPreview, setEditPreview] = useState("")
+  const [editSku, setEditSku] = useState("")
+  const [editPrecio, setEditPrecio] = useState("")
+  const [editStockMin, setEditStockMin] = useState("")
 
   const [catUnitId, setCatUnitId] = useState(defaultUnitId)
   const [unitBase, setUnitBase] = useState("Unidad")
+
+  const createSkuDuplicate = useMemo(() => {
+    const sku = createSku.trim().toUpperCase()
+    if (!sku) return false
+    return data.productos.some((p) => p.codigoSKU.toUpperCase() === sku)
+  }, [createSku, data.productos])
+
+  const createPrecioInvalid =
+    createPrecio !== "" &&
+    (!Number.isFinite(Number(createPrecio)) || Number(createPrecio) < 0)
+  const createStockIniInvalid =
+    createStockIni !== "" &&
+    (!Number.isFinite(Number(createStockIni)) || Number(createStockIni) < 0)
+  const createStockMinInvalid =
+    createStockMin !== "" &&
+    (!Number.isFinite(Number(createStockMin)) || Number(createStockMin) < 0)
+  const createStockLowWarn =
+    !createStockIniInvalid &&
+    !createStockMinInvalid &&
+    createStockIni !== "" &&
+    createStockMin !== "" &&
+    Number(createStockIni) <= Number(createStockMin)
+
+  const editSkuDuplicate = useMemo(() => {
+    if (!selected) return false
+    const sku = editSku.trim().toUpperCase()
+    if (!sku) return false
+    return data.productos.some(
+      (p) => p.id !== selected.id && p.codigoSKU.toUpperCase() === sku
+    )
+  }, [editSku, selected, data.productos])
+
+  const editPrecioInvalid =
+    editPrecio !== "" &&
+    (!Number.isFinite(Number(editPrecio)) || Number(editPrecio) < 0)
+  const editStockMinInvalid =
+    editStockMin !== "" &&
+    (!Number.isFinite(Number(editStockMin)) || Number(editStockMin) < 0)
 
   const counts = useMemo(() => {
     let ok = 0
@@ -227,9 +299,64 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
     })
   }, [data.productos, catFilter, stockFilter])
 
+  const sortedProducts = useMemo(() => {
+    const copy = [...filteredProducts]
+    const mult = sortDir === "asc" ? 1 : -1
+    copy.sort((a, b) => {
+      if (sortKey === "precio") {
+        return ((Number(a.precio) || 0) - (Number(b.precio) || 0)) * mult
+      }
+      if (sortKey === "stockDisponible") {
+        return (a.stockDisponible - b.stockDisponible) * mult
+      }
+      if (sortKey === "stockMinimo") {
+        return (a.stockMinimo - b.stockMinimo) * mult
+      }
+      if (sortKey === "estado") {
+        return (stockStatusRank(a) - stockStatusRank(b)) * mult
+      }
+      const av = (a[sortKey] || "").toLowerCase()
+      const bv = (b[sortKey] || "").toLowerCase()
+      return av.localeCompare(bv, "es") * mult
+    })
+    return copy
+  }, [filteredProducts, sortKey, sortDir])
+
+  const totalPages = Math.max(1, Math.ceil(sortedProducts.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginatedProducts = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return sortedProducts.slice(start, start + pageSize)
+  }, [sortedProducts, safePage, pageSize])
+
+  const handleSort = (key: ProductSortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"))
+    } else {
+      setSortKey(key)
+      setSortDir("asc")
+    }
+    setPage(1)
+  }
+
+  const openCreateModal = (prefillName = "") => {
+    setCreatePreview("")
+    setCreateCatId(defaultCatId)
+    setCreateNombre(prefillName)
+    setCreateSku("")
+    setCreatePrecio("0.00")
+    setCreateStockIni("0")
+    setCreateStockMin("5")
+    createSubmit.resetPending()
+    setModalAgregar(true)
+  }
+
   const openProductDetail = (p: ProductoItem) => {
     setEditCatId(p.idCategoria || defaultCatId)
     setEditPreview("")
+    setEditSku(p.codigoSKU)
+    setEditPrecio(p.precio)
+    setEditStockMin(String(p.stockMinimo))
     editSubmit.resetPending()
     setSelected(p)
   }
@@ -331,7 +458,7 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
       title="Productos"
       subtitle="Catálogo operativo, existencias mínimas, categorías y unidades."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="prod-actions" className="flex flex-wrap items-center gap-2">
           <CustomizableSlot id="prod-btn-categorias" label="Botón Categorías">
             <Button
               type="button"
@@ -382,12 +509,7 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
               type="button"
               variant="liquidPrimary"
               size="sm"
-              onClick={() => {
-                setCreatePreview("")
-                setCreateCatId(defaultCatId)
-                createSubmit.resetPending()
-                setModalAgregar(true)
-              }}
+              onClick={() => openCreateModal()}
               className="gap-1.5"
             >
               <Plus className="size-4" />
@@ -399,7 +521,7 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
     >
       <div ref={scopeRef} className="space-y-4">
         {/* Toolbar: Search + Quick filters + View toggle */}
-        <Card className="border-border/90 py-0 shadow-xs">
+        <Card data-tour="prod-toolbar" className="border-border/90 py-0 shadow-xs">
           <CardContent className="space-y-3 p-3.5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <form
@@ -434,8 +556,14 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
               </form>
 
               <div className="flex flex-wrap items-center justify-between gap-2.5 lg:justify-end">
-                <Select value={catFilter} onValueChange={setCatFilter}>
-                  <SelectTrigger className="h-9 w-[170px] text-xs">
+                <Select
+                  value={catFilter}
+                  onValueChange={(val) => {
+                    setCatFilter(val)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-[165px] text-xs">
                     <SelectValue placeholder="Categoría" />
                   </SelectTrigger>
                   <SelectContent>
@@ -445,6 +573,36 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                         {c.nombre}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={`${sortKey}|${sortDir}`}
+                  onValueChange={(val) => {
+                    const [k, d] = val.split("|") as [ProductSortKey, SortDir]
+                    setSortKey(k)
+                    setSortDir(d)
+                    setPage(1)
+                  }}
+                >
+                  <SelectTrigger
+                    className="h-9 w-[165px] text-xs"
+                    aria-label="Ordenar productos"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="nombre|asc">Nombre (A–Z)</SelectItem>
+                    <SelectItem value="nombre|desc">Nombre (Z–A)</SelectItem>
+                    <SelectItem value="stockDisponible|asc">
+                      Menor stock primero
+                    </SelectItem>
+                    <SelectItem value="stockDisponible|desc">
+                      Mayor stock primero
+                    </SelectItem>
+                    <SelectItem value="precio|desc">Mayor precio</SelectItem>
+                    <SelectItem value="precio|asc">Menor precio</SelectItem>
+                    <SelectItem value="estado|asc">Críticos primero</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -494,7 +652,10 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                       <button
                         key={chip.id}
                         type="button"
-                        onClick={() => setStockFilter(chip.id)}
+                        onClick={() => {
+                          setStockFilter(chip.id)
+                          setPage(1)
+                        }}
                         className={cn(
                           "relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-2.5 py-1 text-xs font-medium transition-[color,border-color] duration-150 ease-[var(--ease-out)]",
                           active
@@ -558,23 +719,35 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                     onClick={() => {
                       setStockFilter("all")
                       setCatFilter("__ALL__")
+                      setPage(1)
                     }}
                   >
                     Mostrar todos
                   </Button>
                 )}
                 {data.buscar && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={`${data.ctx}/productos?vista=${vista}`}>
-                      Limpiar búsqueda
-                    </a>
-                  </Button>
+                  <>
+                    <Button asChild variant="outline" size="sm">
+                      <a href={`${data.ctx}/productos?vista=${vista}`}>
+                        Limpiar búsqueda
+                      </a>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="liquidPrimary"
+                      size="sm"
+                      onClick={() => openCreateModal(data.buscar)}
+                    >
+                      <Plus className="mr-1.5 size-4" />
+                      Crear «{data.buscar}»
+                    </Button>
+                  </>
                 )}
-                {data.productos.length === 0 && (
+                {!data.buscar && data.productos.length === 0 && (
                   <Button
                     type="button"
                     size="sm"
-                    onClick={() => setModalAgregar(true)}
+                    onClick={() => openCreateModal()}
                   >
                     <Plus className="mr-1.5 size-4" />
                     Agregar primer producto
@@ -584,23 +757,62 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
             </CardContent>
           </Card>
         ) : vista === "tabla" ? (
-          <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
-            <Table>
-              <TableHeader className="bg-muted/60">
-                <TableRow>
-                  <TableHead className="w-[64px]">Imagen</TableHead>
-                  <TableHead>Producto</TableHead>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Categoría</TableHead>
-                  <TableHead className="text-right">Precio</TableHead>
-                  <TableHead className="text-right">Disponible</TableHead>
-                  <TableHead className="text-right">Mínimo</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Acción</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredProducts.map((p) => (
+          <div className="space-y-3">
+            <Card className="overflow-hidden border-border/90 py-0 shadow-xs">
+              <Table>
+                <TableHeader className="bg-muted/60">
+                  <TableRow>
+                    <TableHead className="w-[64px]">Imagen</TableHead>
+                    <SortableHead
+                      label="Producto"
+                      active={sortKey === "nombre"}
+                      dir={sortDir}
+                      onSort={() => handleSort("nombre")}
+                    />
+                    <SortableHead
+                      label="SKU"
+                      active={sortKey === "codigoSKU"}
+                      dir={sortDir}
+                      onSort={() => handleSort("codigoSKU")}
+                    />
+                    <SortableHead
+                      label="Categoría"
+                      active={sortKey === "nombreCategoria"}
+                      dir={sortDir}
+                      onSort={() => handleSort("nombreCategoria")}
+                    />
+                    <SortableHead
+                      label="Precio"
+                      active={sortKey === "precio"}
+                      dir={sortDir}
+                      onSort={() => handleSort("precio")}
+                      align="right"
+                    />
+                    <SortableHead
+                      label="Disponible"
+                      active={sortKey === "stockDisponible"}
+                      dir={sortDir}
+                      onSort={() => handleSort("stockDisponible")}
+                      align="right"
+                    />
+                    <SortableHead
+                      label="Mínimo"
+                      active={sortKey === "stockMinimo"}
+                      dir={sortDir}
+                      onSort={() => handleSort("stockMinimo")}
+                      align="right"
+                    />
+                    <SortableHead
+                      label="Estado"
+                      active={sortKey === "estado"}
+                      dir={sortDir}
+                      onSort={() => handleSort("estado")}
+                    />
+                    <TableHead className="text-right">Acción</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedProducts.map((p) => (
                   <TableRow
                     key={p.id}
                     className="group cursor-pointer hover:bg-muted/50"
@@ -663,9 +875,22 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
               </TableBody>
             </Table>
           </Card>
+          <TablePagination
+            totalItems={sortedProducts.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="productos"
+          />
+        </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredProducts.map((p) => {
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {paginatedProducts.map((p) => {
               const ratio =
                 p.stockMinimo > 0
                   ? Math.min(
@@ -774,6 +999,18 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
               )
             })}
           </div>
+          <TablePagination
+            totalItems={sortedProducts.length}
+            page={safePage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            itemLabel="productos"
+          />
+        </div>
         )}
       </div>
 
@@ -808,6 +1045,18 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                   )
                   return false
                 }
+                if (createSkuDuplicate) {
+                  toast.error(`El SKU ${createSku.trim().toUpperCase()} ya existe.`)
+                  return false
+                }
+                if (
+                  createPrecioInvalid ||
+                  createStockIniInvalid ||
+                  createStockMinInvalid
+                ) {
+                  toast.error("Revisa los valores numéricos marcados en rojo.")
+                  return false
+                }
                 return true
               })
             }
@@ -824,6 +1073,8 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                   id="prod-nombre"
                   name="nombre"
                   required
+                  value={createNombre}
+                  onChange={(e) => setCreateNombre(e.target.value)}
                   placeholder="Ej. Laptop Dell Latitude 5440"
                 />
               </div>
@@ -834,10 +1085,22 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                   id="prod-sku"
                   name="codigoSKU"
                   required
+                  value={createSku}
+                  onChange={(e) => setCreateSku(e.target.value)}
+                  aria-invalid={createSkuDuplicate}
                   autoCapitalize="characters"
                   placeholder="TEC-001"
-                  className="font-mono uppercase"
+                  className={cn(
+                    "font-mono uppercase",
+                    createSkuDuplicate && "border-rose-500"
+                  )}
                 />
+                {createSkuDuplicate && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    Ya existe un producto con ese SKU.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -881,10 +1144,21 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                   step="0.01"
                   min="0"
                   inputMode="decimal"
-                  defaultValue="0.00"
+                  value={createPrecio}
+                  onChange={(e) => setCreatePrecio(e.target.value)}
+                  aria-invalid={createPrecioInvalid}
                   required
-                  className="font-mono"
+                  className={cn(
+                    "font-mono",
+                    createPrecioInvalid && "border-rose-500"
+                  )}
                 />
+                {createPrecioInvalid && (
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    El precio no puede ser negativo.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
@@ -896,9 +1170,14 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                     type="number"
                     min="0"
                     inputMode="numeric"
-                    defaultValue="0"
+                    value={createStockIni}
+                    onChange={(e) => setCreateStockIni(e.target.value)}
+                    aria-invalid={createStockIniInvalid}
                     required
-                    className="font-mono"
+                    className={cn(
+                      "font-mono",
+                      createStockIniInvalid && "border-rose-500"
+                    )}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -909,11 +1188,28 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                     type="number"
                     min="0"
                     inputMode="numeric"
-                    defaultValue="5"
+                    value={createStockMin}
+                    onChange={(e) => setCreateStockMin(e.target.value)}
+                    aria-invalid={createStockMinInvalid}
                     required
-                    className="font-mono"
+                    className={cn(
+                      "font-mono",
+                      createStockMinInvalid && "border-rose-500"
+                    )}
                   />
                 </div>
+                {(createStockIniInvalid || createStockMinInvalid) && (
+                  <p className="col-span-2 flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="size-3 shrink-0" />
+                    Las existencias deben ser mayores o iguales a 0.
+                  </p>
+                )}
+                {createStockLowWarn && (
+                  <p className="col-span-2 flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    <AlertTriangle className="size-3 shrink-0" />
+                    Nacerá en alerta de stock bajo / agotado.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
@@ -1003,7 +1299,19 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                 action={`${data.ctx}/productos`}
                 method="post"
                 encType="multipart/form-data"
-                onSubmit={(e) => editSubmit.handleSubmit(e)}
+                onSubmit={(e) =>
+                  editSubmit.handleSubmit(e, () => {
+                    if (editSkuDuplicate) {
+                      toast.error(`El SKU ${editSku.trim().toUpperCase()} ya está asignado a otro producto.`)
+                      return false
+                    }
+                    if (editPrecioInvalid || editStockMinInvalid) {
+                      toast.error("Revisa los valores numéricos marcados en rojo.")
+                      return false
+                    }
+                    return true
+                  })
+                }
                 className="space-y-4"
               >
                 <input type="hidden" name="accion" value="actualizar" />
@@ -1027,10 +1335,21 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                     <Input
                       id="edit-sku"
                       name="codigoSKU"
-                      defaultValue={selected.codigoSKU}
+                      value={editSku}
+                      onChange={(e) => setEditSku(e.target.value)}
+                      aria-invalid={editSkuDuplicate}
                       required
-                      className="font-mono uppercase"
+                      className={cn(
+                        "font-mono uppercase",
+                        editSkuDuplicate && "border-rose-500"
+                      )}
                     />
+                    {editSkuDuplicate && (
+                      <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <AlertCircle className="size-3 shrink-0" />
+                        Ese SKU ya pertenece a otro producto.
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -1058,10 +1377,21 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                       step="0.01"
                       min="0"
                       inputMode="decimal"
-                      defaultValue={selected.precio}
+                      value={editPrecio}
+                      onChange={(e) => setEditPrecio(e.target.value)}
+                      aria-invalid={editPrecioInvalid}
                       required
-                      className="font-mono"
+                      className={cn(
+                        "font-mono",
+                        editPrecioInvalid && "border-rose-500"
+                      )}
                     />
+                    {editPrecioInvalid && (
+                      <p className="flex items-center gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        <AlertCircle className="size-3 shrink-0" />
+                        El precio debe ser mayor o igual a 0.
+                      </p>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1082,9 +1412,14 @@ export function ProductosPage({ data }: { data: SsrPayload }) {
                         type="number"
                         min="0"
                         inputMode="numeric"
-                        defaultValue={selected.stockMinimo}
+                        value={editStockMin}
+                        onChange={(e) => setEditStockMin(e.target.value)}
+                        aria-invalid={editStockMinInvalid}
                         required
-                        className="font-mono"
+                        className={cn(
+                          "font-mono",
+                          editStockMinInvalid && "border-rose-500"
+                        )}
                       />
                     </div>
                   </div>
